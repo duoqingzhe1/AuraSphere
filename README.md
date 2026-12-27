@@ -1,4 +1,4 @@
-# AuraSphere · 灵境 2.1.1
+# AuraSphere · 灵境 2.1.2
 
 一座可以自己调音的桌面声景。选一处风景，把雨声拉到近处，拨一根弦，或安静地计时 25 分钟。
 
@@ -11,6 +11,12 @@
 京都的雨落在金阁前的池塘，冰岛的极光掠过雪峰。在「深海微光」中，光束从岩隙照进蓝洞，银鱼群停在光里。还有海岬落日、雪夜的炉火和雨滴后的城市灯光。
 
 六幅写实风景由 AI 生成。WebGL2 在画面上叠加水光、落雪等细节，天光滑块控制亮度和色温。手机竖屏会为计时器留出位置，点顶部「沉浸」即可全屏看景。
+
+## 雨落在两处
+
+在「京都夜雨」中，远近几层雨丝随风掠过金阁，池面泛起一圈圈水纹。切到「微雨窗景」，水滴会沿玻璃停顿、滑落，折射身后的城市灯光。按 `Z` 可以收起控件看雨。
+
+上方的场景栏与底部工具栏采用 28 像素背景模糊。移动光标时高光沿玻璃边缘移动，点按时光晕从接触点展开，选中标记在切换时拉伸回弹。开启系统的「减少动态效果」后，雨景停下，导航栏保留选中状态。
 
 ## 从京都夜雨开始
 
@@ -66,8 +72,9 @@ npm run build
 npm run check:public
 npm run check:e2e
 npm run check:scenes
+npm run check:weather
 ```
 
-前四步由 GitHub Actions 执行，主分支构建成功后部署 Pages。后两步需要本机的 Playwright 和支持 WebGL2 的 Edge 或 Chromium。可用 `PLAYWRIGHT_PATH` 指向 Playwright 模块、用 `EDGE_PATH` 指向浏览器可执行文件。验收会在三个视口、两种主题下检查控件与声画交互，输出 19 张 2× 截图。可将 `AURASPHERE_SHOT_DIR` 指向单独的空目录。`check:scenes` 对比六幅底图与桌面、竖屏画布，覆盖 WebGL2、Canvas 2D、沉浸模式及图形上下文恢复。设置 `AURASPHERE_SCENE_DIR` 可另存场景截图。
+前四步由 GitHub Actions 执行，主分支构建成功后部署 Pages。后三步需要本机的 Playwright 和支持 WebGL2 的 Edge 或 Chromium。可用 `PLAYWRIGHT_PATH` 指向 Playwright 模块、用 `EDGE_PATH` 指向浏览器可执行文件。验收会在三个视口、两种主题下检查控件与声画交互，输出 19 张 2× 截图。可将 `AURASPHERE_SHOT_DIR` 指向单独的空目录。`check:scenes` 对比六幅底图与桌面、竖屏画布，覆盖 WebGL2、Canvas 2D、沉浸模式及图形上下文恢复。设置 `AURASPHERE_SCENE_DIR` 可另存场景截图。`check:weather` 检查两种渲染方式下的雨滴运动、减少动态效果与触屏选中状态。
 
 详见 [2.1 工程交接](HANDOFF.md) 与 [2.0 设计和选型记录](docs/AURASPHERE_DESIGN_AND_OSS_SPEC.md)。

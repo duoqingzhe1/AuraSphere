@@ -1,6 +1,6 @@
 {
   "name": "aurasphere-studio",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "AuraSphere · 灵境 2.1 — 零依赖纯离线交互式空间乐器、六景影像与 WebGL2 昼夜光效与渐隐助眠心流桌面舱",
   "license": "MIT",
   "private": true,
@@ -27,7 +27,8 @@
     "build": "node tools/build.mjs",
     "check:public": "node qc/verify-public.cjs",
     "check:e2e": "node qc/aurasphere-e2e.cjs",
-    "check:scenes": "node qc/scene-checks.cjs"
+    "check:scenes": "node qc/scene-checks.cjs",
+    "check:weather": "node qc/weather-checks.cjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

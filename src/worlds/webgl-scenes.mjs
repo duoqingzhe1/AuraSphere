@@ -1,8 +1,9 @@
 /**
- * AuraSphere · 灵境 2.1.1 — Photographic scenes with live light and weather
+ * AuraSphere · 灵境 2.1.2 — Photographic scenes with live light and weather
  * WebGL2 GLSL ES 3.00 + embedded scenes + Circadian Sky + Harmonia World Blooms + Canvas2D Fallback
  */
 
+import { paintRain } from './rain-2d.mjs';
 import { photoFrame, portraitFrame } from './framing.mjs';
 
 export const WORLD_SCENES = Object.freeze([
@@ -503,16 +504,52 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   return acc;
 }
 
+// Wind shears the falling rain. A seed per column controls speed, while
+// individual drops vary in length and intensity as they pass the camera.
+float shower(vec2 p, float t, float density, float stroke, float wind) {
+  vec2 q = vec2(p.x * 1.777 + p.y * wind, p.y);
+  float lane = floor(q.x * density);
+  float speed = 0.67 + hash12(vec2(lane, density)) * 0.63;
+  vec2 grid = vec2(q.x * density, (q.y - t * speed) * 3.5 + 5.0 * speed);
+  vec2 seed = hash22(floor(grid) + density);
+  vec2 d = fract(grid) - (0.16 + 0.68 * seed);
+  float line = 1.0 - smoothstep(0.0, density * stroke, abs(d.x + d.y*0.018));
+  float lengthY = (0.046 + 0.10 * seed.y) * (stroke * 830.0);
+  float tail = smoothstep(-lengthY, 0.0, d.y) * (1.0 - smoothstep(0.0, 0.014, d.y));
+  return line * tail * smoothstep(0.02, 0.54, seed.x);
+}
+
+// A flash at the contact point becomes two widening, foreshortened rings.
+// Each cell has its own period, phase and impact point.
+vec2 pondImpact(vec2 p, vec2 cells, float t) {
+  vec2 grid = p * cells;
+  vec2 id = floor(grid);
+  vec2 seed = hash22(id);
+  float cycle = t * (0.58 + seed.y * 0.64) + seed.x * 9.0;
+  float age = fract(cycle);
+  vec2 center = 0.26 + hash22(id + floor(cycle)*7.1) * 0.48;
+  vec2 pos = fract(grid) - center;
+  float dist = length(pos);
+  float radius = 0.008 + 0.24 * sqrt(age);
+  float band = 1.0 - smoothstep(0.0, 0.023, abs(dist-radius));
+  float echo = 1.0 - smoothstep(0.0, 0.019, abs(dist-radius*0.67));
+  float burst = (1.0-smoothstep(0.0,0.076,dist)) * (1.0-smoothstep(0.0,0.18,age));
+  float strength = smoothstep(0.08,0.62,seed.y) * (1.0-age);
+  return vec2((band + 0.48*echo + 3.1*burst)*strength, pos.y * band * strength);
+}
+
 vec3 renderScene(vec2 p, vec3 base, float t) {
-  // Fine rain catches the light. Limit reflection shimmer to the actual pond.
-  vec2 drop = vec2((p.x - p.y*0.036) * 320.0, p.y * 4.0);
-  float seed = hash12(vec2(floor(drop.x), 3.0));
-  drop.y -= t * (1.9 + 2.1 * seed);
-  float streak = (1.0 - smoothstep(0.0, 0.15, abs(fract(drop.x) - 0.5))) *
-                 (1.0 - smoothstep(0.0, 0.085, abs(fract(drop.y + seed) - 0.5)));
-  float rain = streak * smoothstep(0.46, 0.95, hash12(floor(drop)));
-  float water = smoothstep(0.59, 0.63, p.y) * smoothstep(0.12, 0.29, p.x);
-  return base * (1.0 + water * glints(p, t)) + vec3(0.09, 0.115, 0.14) * rain;
+  float rain = 0.23 * shower(p, t, 94.0, 0.00160, 0.094)
+             + 0.15 * shower(p, t*0.86, 178.0, 0.00101, 0.076)
+             + 0.11 * shower(p, t*0.68, 260.0, 0.00078, 0.069);
+  float water = smoothstep(0.582,0.638,p.y) * smoothstep(0.115,0.245,p.x);
+  if (water > 0.0) {
+    vec2 rings = pondImpact(p,vec2(12.5,20.0),t) + pondImpact(p+0.074,vec2(8.0,10.5),t*0.82);
+    vec3 reflected = texture(u_photo, p + vec2(0.0,0.042*rings.y)).rgb;
+    vec3 glow = mix(vec3(0.55,0.78,0.98),vec3(1.0,0.83,0.51),smoothstep(0.10,0.42,base.r));
+    base = mix(base, reflected*(1.0+glints(p,t)) + glow * rings.x * 0.29, water);
+  }
+  return base + (1.0 - base) * vec3(0.79,0.90,1.0) * rain;
 }
 
 float waterHorizon() { return waterline(0.604); }
@@ -741,17 +778,66 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   return acc;
 }
 
+// The path is a function of height, so a rivulet follows its leading
+// bead exactly. The varying slope alternates adhesion and fast run-off.
+float runnel(float y, float seed) {
+  return 0.0023*sin(y*23.0+seed) + 0.0013*sin(y*54.0+seed*6.0)
+       + 0.00044*sin(y*136.0+seed*3.0);
+}
+
+vec3 rainOnPane(vec2 p, vec3 base, float t, float columns, float scale) {
+  float lane = floor(p.x * columns);
+  vec2 seed = hash22(vec2(lane,columns));
+  float clock = t*(0.061 + 0.082*seed.x) + seed.y*10.0;
+  float phase = fract(clock);
+  float k = seed.y*31.0 + floor(clock)*2.34;
+  float stepPhase = phase * 5.0;
+  float glide = floor(stepPhase) + mix(fract(stepPhase),smoothstep(0.28,0.92,fract(stepPhase)),0.86);
+  float y = -0.10 + 1.30 * glide / 5.0;
+  float x = (lane + 0.33 + 0.34*fract(k*0.74))/columns;
+  float fall = y-p.y;
+  if (fall < -0.16 || fall > 0.30 || seed.x < 0.11) return base;
+  float radius = scale * (0.0072+0.0058*seed.y);
+  float winding = runnel(p.y,k);
+  float dx = (p.x-x-winding)*1.777;
+  float age = smoothstep(0.0,0.24,fall);
+  float trail = (1.0-smoothstep(0.0, radius*(0.72-0.28*age), abs(dx)))
+                * (1.0-age) * smoothstep(0.0,0.012,fall);
+  if (trail > 0.0) {
+    vec3 wet = texture(u_photo,p+vec2(dx*1.85,0.003)).rgb;
+    float border = smoothstep(0.2,0.6,abs(dx)/radius);
+    base = mix(base,wet * 0.67 + vec3(0.065,0.098,0.13) + 0.38*border,trail);
+    base += vec3(0.095,0.13,0.17)*trail*(1.0-border);
+  }
+  vec2 d = vec2((p.x-x-runnel(y,k))*1.777,-fall) / radius;
+  d.y *= 0.69;
+  d.x *= 1.0+0.21*clamp(-d.y,-1.0,1.0);
+  // Smaller beads are picked up as the leading drop reaches them.
+  float row = floor(p.y*13.0);
+  float dotY = (row + 0.22 + 0.56*hash12(vec2(row,k)))/13.0;
+  vec2 bead = vec2((p.x-x-runnel(dotY,k))*1.777,p.y-dotY) / (radius*0.34);
+  float pickup = 1.0 - smoothstep(0.07,0.15,dotY-y);
+  if (dotY > y && length(bead) < length(d)) d = bead / max(pickup,0.001);
+  float r2 = dot(d,d);
+  if (r2 >= 1.12) return base;
+  float z = sqrt(max(0.0,1.0-r2));
+  vec2 shift = vec2(0.018,0.037) * d * (0.9+z) * scale;
+  vec3 lens = texture(u_photo,p-shift+vec2(0.0,0.012)).rgb;
+  float gleam = 1.0-smoothstep(0.03,0.25,length(d-vec2(-0.31,-0.42)));
+  float rim = smoothstep(0.42,0.96,r2);
+  vec3 light = mix(vec3(0.67,0.83,1.0),vec3(1.0,0.72,0.45),smoothstep(0.34,0.79,lens.r));
+  lens *= 0.78 - 0.54*rim;
+  float underside = smoothstep(0.1,0.91,d.y) * smoothstep(0.09,0.55,r2);
+  lens += light * (1.05*gleam + 0.66*underside + 0.085*z);
+  return mix(base,lens,1.0-smoothstep(0.81,1.1,r2));
+}
+
 vec3 renderScene(vec2 p, vec3 base, float t) {
-  // Small glints travel down the glass. Leave the distant tower in soft focus.
-  float column = floor(p.x*52.0);
-  float seed = hash12(vec2(column,5.0));
-  float y = fract(t * (0.035+0.065*seed) + seed*15.0);
-  vec2 d = vec2((fract(p.x*52.0)-0.5)*0.034, p.y-y);
-  float trail = (1.0-smoothstep(0.0,0.0016,abs(d.x))) *
-                smoothstep(-0.075,0.0,d.y)*(1.0-smoothstep(0.0,0.003,d.y));
-  float drop = 1.0-smoothstep(0.0,0.0033,length(d*vec2(1.0,0.72)));
-  float pane = (1.0-smoothstep(0.76,0.88,p.y)) * smoothstep(0.56,0.98,seed);
-  return base + vec3(0.72,0.87,1.0) * pane * (0.36*drop+0.075*trail);
+  float pane = 1.0 - smoothstep(0.766,0.87,p.y);
+  if (pane <= 0.0) return base;
+  vec3 wet = rainOnPane(p,base,t,26.0,1.08);
+  wet = rainOnPane(p,wet,t*0.83+7.1,40.0,0.65);
+  return mix(base,wet,pane);
 }
 
 float waterHorizon() { return 0.0; }
@@ -763,7 +849,7 @@ void main() {
   float aspect = max(u_resolution.x / max(u_resolution.y, 1.0), 0.25);
   vec2 p = u_frame.xy + vec2(uv.x, 1.0-uv.y)*u_frame.zw;
   vec3 base = texture(u_photo,p).rgb;
-  vec3 col = mix(base, renderScene(p,base,u_time), u_motion);
+  vec3 col = u_motion > 0.5 ? renderScene(p,base,u_time) : base;
 
   // Embedded textures are already display-referred. Keep the original grade
   // near the default 21:30 profile instead of applying a second film curve.
@@ -1001,6 +1087,9 @@ export function renderProceduralWorld2D(ctx, width, height, scene, state = {}) {
       ctx.fillRect(0, 0, width, height);
     } else {
       ctx.drawImage(photo, x * iw, y * ih, w * iw, h * ih, 0, 0, width, height);
+    }
+    if (!state.reducedMotion && (scene.id === 'kyoto-rain' || scene.id === 'neotokyo-glass')) {
+      paintRain(ctx, scene.id, t, width, height, frame);
     }
     const shade = daylight * 0.05 - (state.nightFactor || 0) * 0.075;
     ctx.fillStyle = shade > 0 ? '#fff7e9' : '#06102a';
@@ -1666,6 +1755,7 @@ export class LivingWorldRenderer {
     const activeBlooms = this.blooms.getActive(this.clockSec);
     const frameState = {
       photos: this.photos,
+      reducedMotion: this.reducedMotion,
       frames: this._frames,
       timeSec: this.shaderTimeSec,
       daylight: this.daylight,

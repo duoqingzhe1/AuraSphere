@@ -8,6 +8,7 @@
  * 5. Apple Fitness-style Daily Focus Rings, session logs & saved custom sound mixes
  */
 
+import { moveLens } from './surfaces.mjs';
 import { SOUND_CHANNELS, clamp } from '../audio/dsp-channels.mjs';
 import { BINAURAL_MODE_MAP, COMPOSER_MOOD_MAP } from '../audio/generative-composer.mjs';
 import { BREATH_PATTERN_MAP, BreathingPetalRenderer } from '../worlds/breathing-geometry.mjs';
@@ -489,8 +490,7 @@ export class RitualDrawersController {
       dockWrap.setAttribute('data-has-active', String(Boolean(activeBtn)));
     }
     if (dockGlider && activeBtn) {
-      dockGlider.style.setProperty('--glider-x', `${activeBtn.offsetLeft}px`);
-      dockGlider.style.setProperty('--glider-w', `${activeBtn.offsetWidth}px`);
+      moveLens(dockGlider, activeBtn);
     }
 
     // Lifecycle hooks per drawer
@@ -527,8 +527,7 @@ export class RitualDrawersController {
     const activeBtn = document.querySelector(`.dock-tab-btn[data-drawer="${this.activeDrawerId}"]`);
     const dockGlider = document.getElementById('dockTabsGlider');
     if (activeBtn && dockGlider) {
-      dockGlider.style.setProperty('--glider-x', `${activeBtn.offsetLeft}px`);
-      dockGlider.style.setProperty('--glider-w', `${activeBtn.offsetWidth}px`);
+      moveLens(dockGlider, activeBtn, true);
     }
   }
 

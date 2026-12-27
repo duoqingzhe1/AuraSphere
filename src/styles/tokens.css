@@ -31,8 +31,12 @@
   /* Luminance-Shielded Liquid Glass Surfaces */
   --bg-canvas: #060911;
   --glass-blur: blur(28px) saturate(175%);
-  --pod-bg: rgba(10, 18, 32, 0.75);
-  --rail-bg: rgba(10, 19, 35, 0.74);
+  --pod-bg: rgba(8, 17, 32, 0.69);
+  --rail-bg: rgba(6, 18, 33, 0.675);
+  --glass-pearl: rgba(222, 245, 255, 0.82);
+  --glass-glow: rgba(160, 232, 255, 0.23);
+  --glass-shade: rgba(0, 12, 25, 0.32);
+  --lens-light: rgba(139, 255, 241, 0.38);
   --clock-bg: rgba(0, 38, 44, 0.68);
   --shine: rgba(220, 247, 255, 0.09);
   --facet: rgba(196, 221, 246, 0.08);
@@ -118,7 +122,11 @@
 
   --bg-canvas: #eef2f6;
   --pod-bg: rgba(248, 251, 255, 0.80);
-  --rail-bg: rgba(248, 251, 255, 0.85);
+  --rail-bg: rgba(243, 249, 255, 0.77);
+  --glass-pearl: rgba(255, 255, 255, 0.99);
+  --glass-glow: rgba(255, 255, 255, 0.72);
+  --glass-shade: rgba(51, 79, 111, 0.18);
+  --lens-light: rgba(22, 170, 164, 0.24);
   --clock-bg: rgba(239, 255, 251, 0.68);
   --shine: rgba(255, 255, 255, 0.46);
   --facet: rgba(255, 255, 255, 0.38);

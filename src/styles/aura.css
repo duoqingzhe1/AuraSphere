@@ -265,11 +265,8 @@ body[data-has-drawer="true"] .hero-halo {
   box-shadow: inset 0 1px 0 0 var(--pod-specular);
   pointer-events: none;
   z-index: 0;
-  transition:
-    transform var(--dur-glider) var(--spring-glider),
-    width var(--dur-glider) var(--spring-glider),
-    opacity var(--dur-fast) var(--ease-out-quint);
-  will-change: transform, width;
+  transition: opacity var(--dur-fast) var(--ease-out-quint);
+  will-change: transform;
 }
 
 .world-tab {
@@ -2844,5 +2841,120 @@ input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.20); }
     justify-content: center;
     padding-inline: 2px;
     scroll-snap-align: center;
+  }
+}
+
+/* A softly diffused middle and a tighter, moving light around the perimeter.
+   Keep the optical layers separate from focus outlines and hit targets. */
+:is(#topBar, #spatialDock, #flowTimerPod, #harmoniaPod, .spatial-drawer, dialog.aura-modal) {
+  --lit: transparent;
+  --edge: var(--glass-glow);
+  border-color: transparent;
+  background-clip: padding-box;
+  background-image:
+    radial-gradient(ellipse 154px 96px at var(--shine-x,25%) var(--shine-y,0%),var(--lit),transparent),
+    linear-gradient(165deg,var(--shine),transparent 26% 70%,var(--facet)),
+    linear-gradient(180deg,rgba(230,248,255,.12),transparent 22% 80%,var(--glass-shade));
+  box-shadow:
+    0 16px 36px -8px rgba(0,7,18,.38), 0 3px 7px -1px rgba(0,7,18,.17),
+    inset 0 2px 3px -1px var(--glass-pearl), inset 2px 0 5px -2px var(--glass-glow),
+    inset 0 -3px 6px -2px var(--glass-glow), inset -1px 0 1px var(--shine);
+}
+:is(#topBar, #spatialDock) {
+  -webkit-backdrop-filter: blur(28px) saturate(185%) brightness(1.08);
+  backdrop-filter: blur(28px) saturate(185%) brightness(1.08);
+  --idle-x: 14%;
+  isolation: isolate;
+}
+#spatialDock { --idle-x: 78%; }
+:is(#topBar, #spatialDock, #flowTimerPod, #harmoniaPod, .spatial-drawer, dialog.aura-modal)[data-lit] {
+  --lit: var(--glass-glow);
+  --edge: var(--glass-pearl);
+}
+:is(#topBar, #spatialDock, #flowTimerPod, #harmoniaPod, .spatial-drawer, dialog.aura-modal)::after {
+  inset: -1px;
+  padding: 1.35px;
+  background:
+    radial-gradient(ellipse 144px 170px at var(--shine-x,var(--idle-x,20%)) 50%,var(--edge),transparent),
+    linear-gradient(125deg,var(--glass-pearl),var(--pod-specular) 16%,var(--glass-glow) 45%,transparent 62%,var(--rim) 92%,var(--glass-pearl));
+}
+:is(#topBar,#spatialDock)::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background-image:
+    linear-gradient(107deg, transparent 28%, var(--glass-glow) 45%, transparent 56%),
+    radial-gradient(ellipse 160px 28px at var(--shine-x,var(--idle-x)) 0%,var(--glass-pearl),transparent),
+    radial-gradient(ellipse 128px 23px at var(--shine-x,var(--idle-x)) 100%,var(--glass-glow),transparent);
+  background-size: 65% 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  mask-image: linear-gradient(#000,rgba(0,0,0,.2) 29% 72%,#000);
+  animation: glass-reflection 9s ease-in-out infinite alternate;
+}
+#spatialDock::before { animation-delay: -8s; animation-duration: 10s; }
+@keyframes glass-reflection {
+  0% { background-position: -90% 0,0 0,0 0; }
+  100% { background-position: 210% 0,0 0,0 0; }
+}
+.glass-wave {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 230px 80px at var(--tap-x) var(--tap-y),
+    transparent 28%,var(--lens-light) 56%,var(--glass-pearl) 61%,transparent 68%);
+}
+:is(#topBar,#spatialDock) .pill-glider {
+  background:
+    radial-gradient(ellipse 76% 63% at 50% 116%,var(--lens-light),transparent),
+    linear-gradient(176deg,var(--lens-light),transparent 44%,var(--shine)),
+    var(--glider-bg);
+  box-shadow: inset 0 1.5px 1px var(--glass-pearl), inset 0 -1px 3px var(--lens-light),
+    0 3px 8px -2px var(--glass-shade), 0 0 10px var(--shine);
+}
+:is(#topBar,#spatialDock) :is(.world-tabs-viewport,.dock-drawers) {
+  background-color:var(--inset);
+  box-shadow:inset 0 2px 4px var(--glass-shade),0 1px var(--pod-specular);
+}
+:is(#topBar,#spatialDock) :is(.world-tab,.dock-tab-btn,.util-btn,.dock-sleep-pill,.dock-mood-pill,.dock-harmonia-pill) {
+  color: var(--ink-primary);
+}
+:is(#masterPlayBtn,#timerToggleBtn) {
+  background-image: linear-gradient(170deg,rgba(215,255,247,.13),transparent 43%,rgba(0,47,52,.18));
+  box-shadow: inset 0 1px 1px var(--glass-pearl),inset 0 -1px 2px var(--lens-light),0 2px 5px var(--glass-shade);
+}
+:is(.dock-volume-pill,.dock-sleep-pill,.dock-mood-pill,.dock-harmonia-pill,#themeBtn) {
+  background-image:linear-gradient(170deg,var(--shine),transparent 58%);
+  box-shadow:inset 0 1px 1px var(--pod-specular),0 2px 3px -1px var(--glass-shade);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#topBar,#spatialDock) button .svg-icon {
+    transition: transform 350ms var(--spring-smooth);
+  }
+  :is(#topBar,#spatialDock) button:is(:hover,:focus-visible) .svg-icon {
+    transform: translateY(-1px) scale(1.16);
+  }
+  :is(#topBar,#spatialDock) button:not(:disabled):active { transform: scale(.925); }
+  :is(#topBar,#spatialDock) button:is([aria-selected=true],[aria-expanded=true]) .svg-icon {
+    animation: lens-settle 520ms var(--spring-smooth);
+  }
+  @keyframes lens-settle {
+    0% { transform:scale(.8); }
+    44% { transform:scale(1.24) translateY(-1px); }
+    100% { transform:scale(1); }
+  }
+}
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :is(#topBar,#spatialDock)::before, .glass-wave { display: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :is(#topBar,#spatialDock,#flowTimerPod,#harmoniaPod,.spatial-drawer,dialog.aura-modal) {
+    background:var(--pod-solid) !important;
+    backdrop-filter:none !important;
+    -webkit-backdrop-filter:none !important;
   }
 }

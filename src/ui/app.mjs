@@ -1,11 +1,11 @@
 /**
- * AuraSphere · 灵境 2.1.1 — Main Spatial Consumer Application Orchestrator
+ * AuraSphere · 灵境 2.1.2 — Main Spatial Consumer Application Orchestrator
  * Connects the 60fps WebGL2 LivingWorldRenderer, Fluid StardustTrailRenderer,
  * 24h CircadianSkyController, Harmonia 8-String Spatial Instrument, Exponential SleepRitualController,
  * Procedural SpatialAudioEngine, Rotary Flow Timer, Ritual Drawers, and window.__AURASPHERE__.
  */
 
-import { bindGlass, bindSheets, syncSurfaces } from './surfaces.mjs';
+import { bindGlass, bindSheets, moveLens, syncSurfaces } from './surfaces.mjs';
 import { bindRecipes } from './recipe-dialog.mjs';
 import {
   COMPOSER_MOOD_IDS,
@@ -34,7 +34,7 @@ import {
 import { SpotlightZenController } from './spotlight-zen.mjs';
 
 const THEME_STORAGE_KEY = 'aurasphere.theme.v1';
-const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.1.1';
+const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.1.2';
 
 const WORLD_BAR_SUBTITLES = Object.freeze({
   'kyoto-rain': '金阁听雨 · 池上金影与五声泛音',
@@ -464,13 +464,7 @@ async function initAuraSphereApp() {
     const viewport = document.getElementById('worldTabsViewport');
     if (!activeTab || !glider) return;
 
-    if (immediate) {
-      glider.style.transition = 'none';
-    }
-
-    glider.style.setProperty('--glider-x', `${activeTab.offsetLeft}px`);
-    glider.style.setProperty('--glider-w', `${activeTab.offsetWidth}px`);
-
+    moveLens(glider, activeTab, immediate);
     if (scrollIntoCenter && viewport && viewport.scrollWidth > viewport.clientWidth + 4) {
       const targetScroll = Math.max(
         0,
@@ -479,15 +473,8 @@ async function initAuraSphereApp() {
       if (immediate) {
         viewport.scrollLeft = targetScroll;
       } else {
-        viewport.scrollTo({ left: targetScroll, behavior: 'smooth' });
+        viewport.scrollTo({ left: targetScroll, behavior: worldRenderer.reducedMotion ? 'instant' : 'smooth' });
       }
-    }
-
-    if (immediate) {
-      void glider.offsetWidth;
-      requestAnimationFrame(() => {
-        glider.style.transition = '';
-      });
     }
   };
 
