@@ -106,6 +106,7 @@ export class RitualDrawersController {
     getWorldId,
     getTheme,
     getWorldCanvas,
+    getPhotoCenter,
     getStardustCanvas,
     getCircadianState,
     flushWorldFrame,
@@ -120,6 +121,7 @@ export class RitualDrawersController {
     this.spatialRadar = spatialRadar;
     this.getWorldId = typeof getWorldId === 'function' ? getWorldId : () => 'kyoto-rain';
     this.getTheme = typeof getTheme === 'function' ? getTheme : () => 'obsidian';
+    this.getPhotoCenter = getPhotoCenter;
     this.getWorldCanvas = typeof getWorldCanvas === 'function' ? getWorldCanvas : () => null;
     this.getStardustCanvas = typeof getStardustCanvas === 'function' ? getStardustCanvas : () => null;
     this.getCircadianState = typeof getCircadianState === 'function' ? getCircadianState : () => null;
@@ -920,6 +922,7 @@ export class RitualDrawersController {
 
     const result = composeSonicPostcard({
       worldCanvas: this.getWorldCanvas(),
+      centerY: this.getPhotoCenter?.(),
       stardustCanvas: this.getStardustCanvas(),
       worldId,
       theme,

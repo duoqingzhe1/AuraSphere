@@ -253,7 +253,7 @@ function fitSingleLineText(ctx, text, maxWidth) {
   return `${str.slice(0, cut)}…`;
 }
 
-function drawAspectFillCanvasLayer(ctx, sourceCanvas, dstX, dstY, dstW, dstH) {
+function drawAspectFillCanvasLayer(ctx, sourceCanvas, dstX, dstY, dstW, dstH, centerY = 0.5) {
   if (
     !sourceCanvas ||
     !(Number(sourceCanvas.width) > 0) ||
@@ -277,7 +277,7 @@ function drawAspectFillCanvasLayer(ctx, sourceCanvas, dstX, dstY, dstW, dstH) {
       cropX = (sw - cropW) * 0.5;
     } else {
       cropH = sw / dstRatio;
-      cropY = (sh - cropH) * 0.5;
+      cropY = Math.max(0, Math.min(sh - cropH, sh * centerY - cropH / 2));
     }
     ctx.drawImage(sourceCanvas, cropX, cropY, cropW, cropH, dstX, dstY, dstW, dstH);
     return true;
@@ -394,7 +394,7 @@ export function composeSonicPostcard(options = {}) {
   if (typeof ctx.clip === 'function') ctx.clip();
 
   const srcCanvas = options.worldCanvas || options.sourceCanvas || null;
-  const capturedLiveCanvas = drawAspectFillCanvasLayer(ctx, srcCanvas, artX, artY, artW, artH);
+  const capturedLiveCanvas = drawAspectFillCanvasLayer(ctx, srcCanvas, artX, artY, artW, artH, options.centerY);
 
   if (!capturedLiveCanvas) {
     ctx.save();
@@ -416,7 +416,8 @@ export function composeSonicPostcard(options = {}) {
     artX,
     artY,
     artW,
-    artH
+    artH,
+    options.centerY
   );
 
   ctx.restore();

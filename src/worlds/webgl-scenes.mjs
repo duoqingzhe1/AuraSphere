@@ -1,16 +1,18 @@
 /**
- * AuraSphere · 灵境 2.0 — Generative Cinema Worlds Engine
- * 60fps WebGL2 GLSL ES 3.00 Procedural Environments + Circadian Sky + Harmonia World Blooms + Canvas2D Fallback
+ * AuraSphere · 灵境 2.1.1 — Photographic scenes with live light and weather
+ * WebGL2 GLSL ES 3.00 + embedded scenes + Circadian Sky + Harmonia World Blooms + Canvas2D Fallback
  */
+
+import { photoFrame, portraitFrame } from './framing.mjs';
 
 export const WORLD_SCENES = Object.freeze([
   Object.freeze({
     id: 'kyoto-rain',
     index: 0,
     shortTitle: '京都夜雨',
-    title: '京都夜雨 · 苔庭檐滴',
-    enTitle: 'Kyoto Moss Garden · Night Rain',
-    subtitle: '暖琥珀石灯映照深靛池水，细雨涟漪与薄雾缓行',
+    title: '京都夜雨 · 金阁听雨',
+    enTitle: 'Kyoto Golden Pavilion · Night Rain',
+    subtitle: '金阁灯影映照深靛池水，细雨涟漪与薄雾缓行',
     moodTag: '静谧冥思',
     locationLabel: '35.0116° N · KYOTO',
     defaultMusicMood: 'zen',
@@ -50,9 +52,9 @@ export const WORLD_SCENES = Object.freeze([
     id: 'abyssal-glow',
     index: 2,
     shortTitle: '深海微光',
-    title: '深海微光 · 水母浮游',
-    enTitle: 'Abyssal Bioluminescence · Drift',
-    subtitle: '幽蓝天光焦散穿透深海，微光浮游群落随和声呼吸',
+    title: '深海微光 · 蓝洞银鱼',
+    enTitle: 'Blue Grotto · Silver Shoal',
+    subtitle: '一束天光穿过岩隙，银色鱼群游过深蓝洞口',
     moodTag: '失重深潜',
     locationLabel: '11.3493° N · PELAGIC',
     defaultMusicMood: 'cosmos',
@@ -71,7 +73,7 @@ export const WORLD_SCENES = Object.freeze([
     id: 'golden-coast',
     index: 3,
     shortTitle: '落日胶片',
-    title: '落日胶片 · 海岸列车',
+    title: '落日胶片 · 海岬晚霞',
     enTitle: 'Golden Coast · 35mm Sunset',
     subtitle: '暖金胶片暮色洒向碎金海平线，柔云与颗粒轻晃',
     moodTag: '暖阳漫游',
@@ -94,7 +96,7 @@ export const WORLD_SCENES = Object.freeze([
     shortTitle: '雪夜壁炉',
     title: '雪夜木屋 · 壁炉暖火',
     enTitle: 'Alpine Cabin · Hearth & Snowfall',
-    subtitle: '松木壁炉琥珀火光摇曳，窗外层叠散景雪花静落',
+    subtitle: '松木壁炉琥珀火光摇曳，窗外雪松倒映在湖面',
     moodTag: '围炉夜读',
     locationLabel: '46.5984° N · ENGADIN',
     defaultMusicMood: 'lofi',
@@ -381,6 +383,9 @@ uniform float u_daylight;
 uniform vec3 u_skyTint;
 uniform float u_nightFactor;
 uniform float u_sleepDim;
+uniform highp sampler2D u_photo;
+uniform vec4 u_frame;
+uniform float u_motion;
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -405,61 +410,51 @@ float noise2(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-float fbm2(vec2 p) {
-  float v = 0.6667 * noise2(p);
-  p = mat2(0.80, 0.60, -0.60, 0.80) * p * 2.03 + vec2(11.7, 5.3);
-  v += 0.3333 * noise2(p);
-  return v;
+// Photo coordinates run down from the top. Interactive coordinates run up
+// from the bottom, so project a waterline into the current viewport first.
+float waterline(float photoY) {
+  return clamp(1.0 - (photoY - u_frame.y) / u_frame.w, 0.0, 1.0);
 }
 
-float fbm(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
-  for (int i = 0; i < 4; i++) {
-    v += a * noise2(p);
-    p = rot * p * 2.03 + vec2(11.7, 5.3);
-    a *= 0.5;
-  }
-  return v;
+float glints(vec2 p, float t) {
+  float wave = noise2(p * vec2(78.0, 245.0) + vec2(0.35*t, -1.1*t));
+  return (wave - 0.48) * (0.16 + u_high * 0.08);
 }
 
-vec3 acesFilm(vec3 x) {
-  float a = 2.51;
-  float b = 0.03;
-  float c = 2.43;
-  float d = 0.59;
-  float e = 0.14;
-  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+// Independent drifting, fading particles. Use source aspect for round specks.
+float flakes(vec2 p, float density, vec2 drift, float t) {
+  vec2 coord = p * vec2(1.777, 1.0) * density - drift * t;
+  vec2 cell = floor(coord);
+  vec2 seed = hash22(cell);
+  vec2 d = fract(coord) - (0.12 + seed * 0.76);
+  float radius = 0.018 + seed.y * 0.032;
+  float disk = 1.0 - smoothstep(0.0, radius, length(d));
+  return disk * smoothstep(0.55, 0.94, seed.x) * (0.65 + 0.35 * sin(t + seed.y*28.0));
 }
 
-vec2 evalRippleField(vec2 uv, float aspect) {
-  vec2 grad = vec2(0.0);
-  float ringGlow = 0.0;
+float touchLight(vec2 uv, float aspect, float horizon) {
+  float light = 0.0;
   for (int i = 0; i < u_rippleEnd; i++) {
     vec4 rp = u_ripples[i];
     if (rp.w <= 0.001 || rp.z < 0.0) continue;
-    vec2 diff = (uv - rp.xy) * vec2(aspect, 1.0);
-    float dist = length(diff) + 1e-4;
-    float front = rp.z * 0.24;
-    float delta = dist - front;
-    float env = exp(-abs(delta) * 30.0) * smoothstep(0.0, 0.02, dist);
-    float crests = sin(delta * 135.0);
-    float wave = crests * env * rp.w;
-    grad += (diff / dist) * wave * 0.026;
-    ringGlow += (0.5 + 0.5 * crests) * env * rp.w * 0.24;
+    vec2 offset = uv - rp.xy;
+    if (horizon > 0.0) {
+      offset.y = (uv.y - min(rp.y, horizon - 0.052)) * 3.0;
+    }
+    float dist = length(offset * vec2(aspect, 1.0));
+    float delta = dist - rp.z * 0.15;
+    light += (0.5 + 0.5 * cos(delta * 245.0)) * exp(-abs(delta) * 48.0) * rp.w;
   }
-  return vec2(grad.x + grad.y, ringGlow);
+  if (horizon > 0.0) light *= 1.0 - smoothstep(horizon - 0.03, horizon, uv.y);
+  return light * 0.135;
 }
 `;
 
 const SCENE_0_KYOTO_GLSL = `
-uniform float u_lanternX;
 // 0: Kyoto Night Rain · Moss Garden Fireflies & Foreshortened Pond Golden Ripples
 vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   vec3 acc = vec3(0.0);
-  vec2 par = (u_pointer - 0.5) * 0.04;
-  float horizon = 0.47 + par.y * 0.22;
+  float horizon = waterline(0.604);
   float waterMask = 1.0 - smoothstep(horizon - 0.018, horizon, uv.y);
 
   for (int i = 0; i < u_bloomEnd; i++) {
@@ -508,137 +503,26 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   return acc;
 }
 
-vec3 renderScene(vec2 uv, float aspect, float t) {
-  vec2 par = (u_pointer - 0.5) * 0.04;
-  float horizon = 0.47 + par.y * 0.22;
-  vec2 rf = evalRippleField(uv, aspect);
-
-  vec3 nightTop = mix(vec3(0.022, 0.048, 0.098), vec3(0.14, 0.22, 0.30), u_daylight);
-  vec3 nightMid = mix(vec3(0.058, 0.118, 0.195), vec3(0.25, 0.36, 0.44), u_daylight);
-  vec3 mossHint = mix(vec3(0.048, 0.125, 0.115), vec3(0.18, 0.31, 0.28), u_daylight);
-
-  vec2 lanternPos = vec2(u_lanternX + par.x * 0.45, horizon + 0.085);
-  vec3 col = mix(nightMid, nightTop, smoothstep(horizon, 1.0, uv.y));
-
-  // Layered ridgelines seen through moving rain. Use the same shoreline for the
-  // reflection, so the distant roof lights stay anchored as the pointer moves.
-  float water = max(horizon - uv.y, 0.0);
-  float refraction = (noise2(vec2(uv.x * 24.0, uv.y * 320.0 - t * 1.25)) - 0.5) * water;
-  float shoreX = (uv.x - par.x * 0.22) * aspect + refraction * 0.32;
-  float height = abs(uv.y - horizon) + refraction * 0.25;
-  float mist = fbm2(vec2(shoreX * 2.6 - t * 0.025, height * 7.4 + 1.4));
-  float haze = exp(-height * 5.5);
-  col += vec3(0.14, 0.21, 0.26) * (0.5 + mist) * haze;
-  float ridge = 0.11 + 0.21 * fbm(vec2(shoreX * 2.8, 2.1)) + 0.015 * sin(shoreX * 17.0);
-  float trees = fbm2(vec2(shoreX * 110.0, height * 25.0));
-  float farBank = 0.032 + 0.145 * fbm2(vec2(shoreX * 3.7, 4.2)) + 0.02 * trees;
-  float nearBank = 0.008 + 0.062 * noise2(vec2(shoreX * 6.2, 6.0)) + 0.019 * trees;
-  float distant = 1.0 - smoothstep(ridge - 0.003, ridge + 0.009, height);
-  col = mix(col, nightMid * 0.89 + vec3(0.09,0.13,0.16)*haze, distant * 0.88);
-  col = mix(col, nightMid * 0.48, 1.0 - smoothstep(farBank, farBank + 0.005, height));
-  col += vec3(0.05, 0.105, 0.13) * mist * haze;
-
-  // Five diminishing eaves and the finial of a distant pagoda, in silhouette.
-  vec2 temple = vec2(abs(shoreX - 0.79 * aspect), height - 0.048);
-  float tier = floor(temple.y / 0.036);
-  float u = fract(temple.y / 0.036);
-  float span = 0.063 - 0.006 * tier;
-  float slope = temple.x / max(span, 0.01);
-  float roof = 0.94 - 0.76 * slope + 0.39 * slope * slope;
-  float edge = 1.0 - smoothstep(0.97, 1.01, slope);
-  float levels = step(0.0, tier) * step(tier, 4.0);
-  float eaves = edge * smoothstep(0.31, 0.37, u - 0.11 * slope * slope) * (1.0 - smoothstep(roof, roof + 0.05, u));
-  float trunk = 1.0 - smoothstep(0.39, 0.43, slope);
-  float finial = (1.0 - smoothstep(0.0006, 0.002, temple.x)) * step(0.20, height) * step(height, 0.27);
-  col = mix(col, vec3(0.021,0.042,0.075), max(levels * max(eaves,trunk),finial) * 0.92);
-  float lamps = step(0.09,u) * step(u,0.22) * step(0.42,fract(slope*10.0));
-  col += vec3(0.42,0.19,0.05) * lamps * trunk * levels;
-  col = mix(col, mossHint * (0.16 + trees * 0.22), 1.0 - smoothstep(nearBank,nearBank+0.002,height));
-  vec2 windowCell = vec2(shoreX * 94.0, height * 132.0);
-  float lights = step(0.73,hash12(floor(windowCell))) * (1.0 - smoothstep(0.018,0.04,height)) * smoothstep(0.002,0.01,height);
-  vec2 windowUV = fract(windowCell) - 0.5;
-  col += vec3(0.85,0.36,0.09) * lights * exp(-dot(windowUV,windowUV)*26.0);
-  vec3 reflectedBank = col;
-
-  vec2 lDiff = (uv - lanternPos) * vec2(aspect, 1.0);
-  float lDist = length(lDiff);
-  float pulse = 1.0 + u_bass * 0.14 + 0.04 * sin(t * 2.3);
-  vec3 amber = vec3(1.00, 0.68, 0.30);
-  float halo = exp(-lDist * 7.8) * 0.32 * pulse + exp(-lDist * 24.0) * 0.92 * pulse;
-  col += amber * halo * mix(1.0, 0.78, u_daylight);
-
-  // Stone lantern, curved cap, lattice and foot. Edges are defined in screen-height units.
-  float ax = abs(lDiff.x);
-  float cap = 0.050 - ax * 0.95 + ax * ax * 10.5;
-  float capBase = 0.020 + ax * ax * 3.3;
-  float shade = (1.0 - smoothstep(0.048,0.050,ax)) * smoothstep(capBase-0.002,capBase,lDiff.y)
-    * (1.0 - smoothstep(cap,cap+0.002,lDiff.y));
-  float jewel = 1.0 - smoothstep(0.005,0.007,length(lDiff - vec2(0.0,0.055)));
-  float post = (1.0 - smoothstep(0.009,0.011,ax)) * step(-0.086,lDiff.y) * step(lDiff.y,-0.021);
-  float base = (1.0 - smoothstep(0.034,0.036,ax)) * (1.0 - smoothstep(0.005,0.007,abs(lDiff.y+0.024)));
-  float box = (1.0 - smoothstep(0.022,0.024,ax)) * (1.0 - smoothstep(0.021,0.023,abs(lDiff.y)));
-  float rock = 1.0 - smoothstep(0.010,0.015,abs(lDiff.y+0.085) + ax*0.2 + trees*0.006);
-  vec3 stone = vec3(0.022,0.026,0.041) + amber * 0.055 * smoothstep(-0.07,-0.015,lDiff.y);
-  col = mix(col,stone,clamp(shade+post+box+base+jewel+rock,0.0,1.0));
-  float paper = (1.0 - smoothstep(0.017,0.019,ax)) * (1.0 - smoothstep(0.016,0.018,abs(lDiff.y)));
-  float bars = smoothstep(0.0002,0.0017,abs(ax-0.008));
-  col += vec3(1.95,1.14,0.40) * paper * pulse * (0.24 + 0.76*bars);
-  col += amber * exp(-lDist * 60.0) * 0.32;
-
-  if (uv.y < horizon) {
-    float depth = clamp((horizon - uv.y) / max(horizon, 0.01), 0.0, 1.0);
-    vec2 waterPlane = vec2((uv.x - 0.5) * aspect / (0.28 + depth * 1.15), depth * 3.2);
-
-    float autoRings = 0.0;
-    for (int k = 0; k < 3; k++) {
-      float fk = float(k);
-      vec2 grid = waterPlane * (2.2 + fk * 0.85) + vec2(fk * 3.7, fk * 1.9);
-      vec2 cell = floor(grid);
-      vec2 f = fract(grid) - 0.5;
-      float h = hash12(cell + fk * 19.1);
-      float cycle = fract(t * (0.34 + fk * 0.07) + h);
-      vec2 jitter = (hash22(cell) - 0.5) * 0.42;
-      float r = length(f - jitter);
-      float radius = cycle * 0.46;
-      float ring = exp(-pow(max(abs(r - radius) * 28.0, 0.0), 2.0)) * (1.0 - cycle);
-      autoRings += ring * sin((r - radius) * 95.0);
-    }
-
-    float waveRipples = sin(depth * 42.0 - t * 2.2 + fbm2(waterPlane * 2.0 + t * 0.15) * 5.0) * 0.008;
-    float totalPerturb = autoRings * 0.025 + waveRipples + rf.x * 0.85;
-
-    vec2 reflUV = vec2(uv.x + totalPerturb, horizon + (horizon - uv.y) * 0.78 + totalPerturb * 0.6);
-    vec2 rlDiff = (reflUV - lanternPos) * vec2(aspect * 1.25, 0.65);
-    float rlDist = length(rlDiff);
-    vec3 pondBase = mix(vec3(0.022, 0.048, 0.092), vec3(0.11, 0.20, 0.27), u_daylight);
-    pondBase = mix(pondBase, mossHint * 0.5, (1.0 - depth) * 0.35);
-
-    float reflGlow = exp(-rlDist * 3.8) * 0.72 * pulse + exp(-abs(uv.x - lanternPos.x + totalPerturb * 1.8) * 9.0) * (1.0 - depth * 0.55) * 0.26;
-    float shimmer = smoothstep(0.10,0.44,abs(refraction)/max(water,0.001));
-    float column = exp(-abs(lDiff.x + refraction * 0.45 + totalPerturb)*29.0);
-    vec3 waterCol = mix(pondBase, reflectedBank, 0.69*exp(-water*8.0));
-    waterCol += amber * (reflGlow * 0.32 + column * shimmer * (1.1-depth) * 0.86);
-    waterCol += vec3(0.026,0.043,0.06)*shimmer*(1.0-depth);
-    waterCol += vec3(0.45, 0.66, 0.78) * (abs(autoRings) * 0.14 + rf.y * 0.42) * (0.7 + u_high * 0.6);
-    col = mix(waterCol, col, smoothstep(horizon - 0.012, horizon + 0.008, uv.y));
-  }
-
-  float mistBand = exp(-pow(max(abs(uv.y - horizon) * 5.2, 0.0), 2.0));
-  col += mix(vec3(0.16, 0.26, 0.35), vec3(0.42, 0.52, 0.58), u_daylight) * mist * mistBand * 0.32;
-
-  vec2 rainUV = vec2(uv.x * aspect * 158.0 + uv.y * 18.4, uv.y * 8.5 + t * 5.2);
-  float rainStreak = smoothstep(0.895, 0.998, noise2(rainUV)) * (0.22 + u_high * 0.28);
-  col += mix(vec3(0.45, 0.58, 0.72), amber, exp(-lDist * 2.5)) * rainStreak * 0.32;
-
-  return col;
+vec3 renderScene(vec2 p, vec3 base, float t) {
+  // Fine rain catches the light. Limit reflection shimmer to the actual pond.
+  vec2 drop = vec2((p.x - p.y*0.036) * 320.0, p.y * 4.0);
+  float seed = hash12(vec2(floor(drop.x), 3.0));
+  drop.y -= t * (1.9 + 2.1 * seed);
+  float streak = (1.0 - smoothstep(0.0, 0.15, abs(fract(drop.x) - 0.5))) *
+                 (1.0 - smoothstep(0.0, 0.085, abs(fract(drop.y + seed) - 0.5)));
+  float rain = streak * smoothstep(0.46, 0.95, hash12(floor(drop)));
+  float water = smoothstep(0.59, 0.63, p.y) * smoothstep(0.12, 0.29, p.x);
+  return base * (1.0 + water * glints(p, t)) + vec3(0.09, 0.115, 0.14) * rain;
 }
+
+float waterHorizon() { return waterline(0.604); }
 `;
 
 const SCENE_1_AURORA_GLSL = `
 // 1: Icelandic Aurora · Emerald-Violet Shooting Star & Fjord Mirror Shimmer
 vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   vec3 acc = vec3(0.0);
-  float waterLine = 0.34;
+  float waterLine = waterline(0.595);
   for (int i = 0; i < u_bloomEnd; i++) {
     vec4 bm = u_blooms[i];
     if (bm.w <= 0.001 || bm.z < 0.0) continue;
@@ -675,76 +559,22 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   return acc;
 }
 
-vec3 renderScene(vec2 uv, float aspect, float t) {
-  vec2 par = (u_pointer - 0.5) * 0.05;
-  float waterLine = 0.34 + par.y * 0.2;
-  vec2 rf = evalRippleField(uv, aspect);
-
-  bool isWater = uv.y < waterLine;
-  vec2 sUV = uv;
-  if (isWater) {
-    float d = (waterLine - uv.y) / max(waterLine, 0.01);
-    float waterDistort = sin(d * 65.0 - t * 2.4 + noise2(vec2(uv.x * 12.0, d * 14.0 + t * 0.4)) * 4.0) * 0.012 * (0.3 + d) + rf.x;
-    sUV = vec2(uv.x + waterDistort, waterLine + (waterLine - uv.y) * 0.88);
-  }
-
-  vec3 skyLow = mix(vec3(0.032, 0.082, 0.145), vec3(0.18, 0.30, 0.41), u_daylight);
-  vec3 skyHigh = mix(vec3(0.012, 0.026, 0.065), vec3(0.08, 0.16, 0.27), u_daylight);
-  vec3 sky = mix(skyLow, skyHigh, clamp((sUV.y - waterLine) * 1.5, 0.0, 1.0));
-
-  if (!isWater) {
-    vec2 starGrid = vec2(sUV.x * aspect, sUV.y) * 72.0;
-    vec2 sc = floor(starGrid);
-    vec2 sf = fract(starGrid) - 0.5;
-    float sh = hash12(sc);
-    if (sh > 0.94) {
-      float twinkle = 0.65 + 0.35 * sin(t * 2.6 + sh * 40.0 + u_high * 3.0);
-      float star = exp(-length(sf) * 15.0) * twinkle * clamp(u_nightFactor, 0.18, 1.0);
-      sky += vec3(0.82, 0.91, 1.0) * star * 0.85;
-    }
-  }
-
-  vec3 auroraAcc = vec3(0.0);
-  float rayY = max(sUV.y - waterLine, 0.01);
-  for (int i = 0; i < 7; i++) {
-    float fi = float(i) / 6.0;
-    float alt = 0.10 + fi * 0.42;
-    vec2 p = vec2((sUV.x - 0.5 - par.x * 0.6) * aspect * (1.5 + fi * 0.4), alt * 2.6);
-    float wave = sin(p.x * 2.3 + t * 0.32 + fbm2(p * 1.4 - vec2(t * 0.12, 0.0)) * 3.4);
-    float ribbonCenter = 0.18 + fi * 0.24 + wave * 0.085;
-    float distToRibbon = abs(rayY - ribbonCenter);
-    float curtain = exp(-distToRibbon * (15.0 - fi * 5.0));
-    float streak = 0.55 + 0.45 * noise2(vec2(p.x * 9.0 + wave * 2.0, fi * 4.0 - t * 0.4));
-
-    vec3 emerald = vec3(0.14, 0.92, 0.62);
-    vec3 cyanTint = vec3(0.16, 0.78, 0.88);
-    vec3 violetTop = vec3(0.56, 0.34, 0.94);
-    vec3 bandCol = mix(emerald, cyanTint, smoothstep(0.1, 0.55, fi));
-    bandCol = mix(bandCol, violetTop, smoothstep(0.45, 0.95, fi));
-
-    auroraAcc += bandCol * curtain * streak * 0.205 * (1.0 + u_mid * 0.28 + u_bass * 0.18);
-  }
-  sky += auroraAcc * mix(1.0, 0.68, u_daylight);
-
-  float mRidge = waterLine + 0.055 + 0.095 * fbm(vec2((sUV.x - par.x * 0.35) * 3.8 + 2.1, 1.2));
-  float mMask = 1.0 - smoothstep(mRidge - 0.006, mRidge + 0.006, sUV.y);
-  vec3 mountainCol = mix(vec3(0.018, 0.032, 0.058), vec3(0.09, 0.15, 0.22), u_daylight);
-  float snowRim = exp(-abs(sUV.y - mRidge) * 140.0) * 0.22;
-  sky = mix(sky, mountainCol, mMask) + vec3(0.45, 0.78, 0.82) * snowRim * mMask;
-
-  if (isWater) {
-    float fresnel = clamp((waterLine - uv.y) / max(waterLine, 0.01), 0.0, 1.0);
-    vec3 deepFjord = mix(vec3(0.014, 0.035, 0.068), vec3(0.08, 0.17, 0.25), u_daylight);
-    sky = mix(sky * 0.74, deepFjord, 0.32 + fresnel * 0.28);
-    sky += vec3(0.32, 0.88, 0.76) * rf.y * 0.45;
-  }
-
-  return sky;
+vec3 renderScene(vec2 p, vec3 base, float t) {
+  // Modulate the green and violet curtain, leaving mountain silhouettes fixed.
+  float sky = 1.0 - smoothstep(0.24, 0.52, p.y);
+  float aurora = smoothstep(0.02, 0.27, base.g - base.r) * sky;
+  float phase = t * 0.48 + 11.0*p.x + 3.2*p.y;
+  float rays = sin(phase + 1.6*sin(p.x*7.0 - t*0.36)) + 0.45*sin(phase*2.3);
+  float water = smoothstep(0.59, 0.62, p.y) * (1.0 - smoothstep(0.76, 0.88, p.y));
+  return base * (1.0 + 0.65 * water * glints(p, t)) +
+         vec3(0.013, 0.083, 0.054) * aurora * (rays + u_mid * 0.5);
 }
+
+float waterHorizon() { return waterline(0.595); }
 `;
 
 const SCENE_2_ABYSSAL_GLSL = `
-// 2: Abyssal Bioluminescence · Jellyfish Pulse Rings & Rising Luminous Spores
+// 2: Abyssal Bioluminescence · Grotto Pulse Rings & Rising Luminous Spores
 vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   vec3 acc = vec3(0.0);
   for (int i = 0; i < u_bloomEnd; i++) {
@@ -774,74 +604,24 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   return acc;
 }
 
-vec3 renderScene(vec2 uv, float aspect, float t) {
-  vec2 par = (u_pointer - 0.5) * 0.06;
-  vec2 rf = evalRippleField(uv, aspect);
-  vec2 p = (uv - 0.5) * vec2(aspect, 1.0) - par;
-
-  vec3 abyssBottom = mix(vec3(0.010, 0.035, 0.075), vec3(0.045, 0.14, 0.23), u_daylight);
-  vec3 pelagicTop = mix(vec3(0.035, 0.165, 0.265), vec3(0.14, 0.40, 0.54), u_daylight);
-  vec3 col = mix(abyssBottom, pelagicTop, smoothstep(0.0, 1.0, uv.y));
-
-  float angleCoord = (uv.x - 0.48 - par.x * 0.6) * aspect / (1.35 - uv.y * 0.55);
-  float rays = 0.5 + 0.5 * sin(angleCoord * 11.0 + fbm2(vec2(angleCoord * 4.0, t * 0.18)) * 3.5);
-  float caustic = noise2(vec2(angleCoord * 14.0 + t * 0.35, uv.y * 6.0 - t * 0.25));
-  float rayMask = smoothstep(0.12, 0.98, uv.y) * pow(max(rays * caustic, 0.0), 1.6);
-  col += vec3(0.14, 0.68, 0.84) * rayMask * mix(0.36, 0.55, u_daylight) * (1.0 + u_high * 0.25);
-
-  for (int j = 0; j < 3; j++) {
-    float fj = float(j);
-    float scale = 0.75 + fj * 0.32;
-    vec2 center = vec2(
-      sin(t * (0.14 + fj * 0.04) + fj * 2.1) * 0.34 * aspect,
-      mod(t * (0.045 + fj * 0.012) + fj * 0.37, 1.24) - 0.62
-    );
-    vec2 q = (p - center) / (0.13 * scale);
-    float rot = sin(t * 0.4 + fj) * 0.18;
-    float cs = cos(rot);
-    float sn = sin(rot);
-    q = mat2(cs, -sn, sn, cs) * q;
-
-    float contract = 0.84 + 0.16 * sin(t * 2.1 + fj * 1.7 + u_bass * 1.4);
-    vec2 bq = vec2(q.x / contract, q.y);
-    float domeR = length(bq - vec2(0.0, 0.12));
-    float bell = (1.0 - smoothstep(0.72, 1.0, domeR)) * smoothstep(-0.18, 0.15, bq.y);
-    float rim = exp(-abs(domeR - 0.82) * 14.0) * smoothstep(-0.12, 0.2, bq.y);
-
-    float tentWave = sin(q.x * 16.0 + sin(q.y * 5.0 + t * 2.8 + fj) * 1.8);
-    float filaments = smoothstep(0.65, 0.98, tentWave) * smoothstep(-1.7, -0.1, q.y) * (1.0 - smoothstep(-0.12, 0.08, q.y)) * (1.0 - smoothstep(0.15, 0.72, abs(q.x)));
-
-    vec3 bioCyan = mix(vec3(0.18, 0.88, 0.98), vec3(0.56, 0.48, 0.98), fj * 0.35);
-    float glow = (bell * 0.32 + rim * 0.75 + filaments * 0.34) / (0.8 + fj * 0.35);
-    col += bioCyan * glow * (1.0 + u_mid * 0.35);
-  }
-
-  for (int i = 0; i < 10; i++) {
-    float fi = float(i);
-    vec2 seed = hash22(vec2(fi * 7.3, fi * 3.1 + 1.0));
-    vec2 orbPos = vec2(
-      (seed.x - 0.5) * aspect * 1.35 + sin(t * 0.28 + fi) * 0.09,
-      mod(seed.y + t * (0.025 + seed.x * 0.03), 1.16) - 0.58
-    );
-    float r = 0.018 + 0.042 * fract(fi * 0.37);
-    float d = length(p + rf.x * 0.6 - orbPos);
-    float bokeh = (1.0 - smoothstep(r * 0.55, r, d)) * 0.45 + exp(-d / (r * 0.85)) * 0.38;
-    float harmonic = 0.65 + 0.35 * sin(t * 2.4 + fi * 1.9 + u_high * 4.0);
-    vec3 orbCol = mix(vec3(0.22, 0.95, 0.86), vec3(0.35, 0.72, 1.00), fract(fi * 0.61));
-    col += orbCol * bokeh * harmonic * 0.40;
-  }
-
-  col += vec3(0.28, 0.88, 0.96) * rf.y * 0.42;
-  return col;
+vec3 renderScene(vec2 p, vec3 base, float t) {
+  // Light scattered by suspended particles, strongest in the left-hand shaft.
+  float ray = p.x - p.y*0.53;
+  float shaft = exp(-abs(ray - 0.028) * 10.0) * smoothstep(0.08, 0.26, base.b);
+  float caustic = sin(ray*69.0 + 1.8*sin(ray*16.0 + t*0.48) + t*0.32);
+  float specks = flakes(p, 22.0, vec2(0.07,-0.145), t);
+  return base * (1.0 + shaft * (0.12 * caustic + 0.06*u_mid)) +
+         vec3(0.21,0.82,1.0) * specks * (0.36 + 0.32*shaft);
 }
+
+float waterHorizon() { return 0.0; }
 `;
 
 const SCENE_3_GOLDEN_GLSL = `
 // 3: Golden Coast · 35mm Cinema Anamorphic Warm-Gold Streak & Localized Ocean Sparkles
 vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   vec3 acc = vec3(0.0);
-  vec2 par = (u_pointer - 0.5) * 0.04;
-  float horizon = 0.40 + par.y * 0.22;
+  float horizon = waterline(0.527);
   for (int i = 0; i < u_bloomEnd; i++) {
     vec4 bm = u_blooms[i];
     if (bm.w <= 0.001 || bm.z < 0.0) continue;
@@ -870,63 +650,15 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   return acc;
 }
 
-vec3 renderScene(vec2 uv, float aspect, float t) {
-  vec2 par = (u_pointer - 0.5) * 0.04;
-  float horizon = 0.40 + par.y * 0.22;
-  vec2 rf = evalRippleField(uv, aspect);
-
-  vec2 sunPos = vec2(0.58 + par.x * 0.45, horizon + 0.095);
-
-  vec3 skyZenith = mix(vec3(0.11, 0.10, 0.20), vec3(0.22, 0.30, 0.46), u_daylight);
-  vec3 skyMid = mix(vec3(0.46, 0.21, 0.25), vec3(0.62, 0.38, 0.38), u_daylight);
-  vec3 skyHorizon = mix(vec3(0.84, 0.48, 0.26), vec3(0.90, 0.62, 0.39), u_daylight);
-
-  float skyT = clamp((uv.y - horizon) / max(1.0 - horizon, 0.01), 0.0, 1.0);
-  vec3 col = mix(skyHorizon, skyMid, smoothstep(0.0, 0.42, skyT));
-  col = mix(col, skyZenith, smoothstep(0.35, 1.0, skyT));
-
-  vec2 sDiff = (uv - sunPos) * vec2(aspect, 1.0);
-  float sDist = length(sDiff);
-  float sunDisc = 1.0 - smoothstep(0.058, 0.068, sDist);
-  float sunGlow = exp(-sDist * 3.4) * 0.48 + exp(-sDist * 9.0) * 0.32;
-  col += vec3(0.98, 0.72, 0.38) * (sunGlow + sunDisc * 0.45) * (1.0 + u_bass * 0.12);
-
-  if (uv.y >= horizon) {
-    vec2 cloudUV = vec2((uv.x - par.x * 0.4) * 2.8 + t * 0.022, (uv.y - horizon) * 6.2 + 1.5);
-    float cDensity = fbm(cloudUV);
-    float cMask = smoothstep(0.48, 0.78, cDensity) * (1.0 - smoothstep(0.35, 0.85, skyT));
-    vec3 cloudShadow = mix(vec3(0.24, 0.15, 0.23), vec3(0.42, 0.34, 0.42), u_daylight);
-    vec3 cloudRim = vec3(0.96, 0.68, 0.42);
-    float rimFactor = exp(-sDist * 2.8);
-    col = mix(col, mix(cloudShadow, cloudRim, rimFactor * 0.75), cMask * 0.68);
-
-    float cape = horizon + 0.048 * (1.0 - smoothstep(0.0, 0.42, uv.x)) * (0.65 + 0.35 * noise2(vec2(uv.x * 9.0, 2.0)));
-    float capeMask = 1.0 - smoothstep(cape - 0.004, cape + 0.004, uv.y);
-    col = mix(col, vec3(0.11, 0.08, 0.13), capeMask * 0.88);
-  } else {
-    float depth = clamp((horizon - uv.y) / max(horizon, 0.01), 0.0, 1.0);
-    vec2 waveCoord = vec2((uv.x - 0.5) * aspect / (0.14 + depth * 0.95), 1.6 / (0.08 + depth));
-    float swell = noise2(vec2(waveCoord.x * 3.2, waveCoord.y * 1.9 + t * 1.35))
-                + 0.5 * noise2(vec2(waveCoord.x * 7.5 - t * 0.5, waveCoord.y * 4.2 + t * 2.1));
-    float perturb = (swell - 0.75) * 0.045 + rf.x * 0.9;
-
-    vec3 seaDeep = mix(vec3(0.08, 0.07, 0.14), vec3(0.16, 0.22, 0.33), u_daylight);
-    vec3 seaWarm = mix(vec3(0.45, 0.23, 0.22), vec3(0.58, 0.38, 0.34), u_daylight);
-    vec3 water = mix(seaWarm, seaDeep, smoothstep(0.0, 0.85, depth));
-
-    float sunPathWidth = 0.055 + depth * 0.22;
-    float sunAlign = exp(-pow(max(abs(uv.x - sunPos.x + perturb) / sunPathWidth, 0.0), 2.0));
-    float sparkles = smoothstep(0.92, 1.28, swell + u_high * 0.18);
-    water += vec3(0.98, 0.74, 0.40) * sunAlign * (0.36 + sparkles * 0.55);
-    water += vec3(0.96, 0.76, 0.48) * rf.y * 0.42;
-    col = water;
-  }
-
-  float grain = hash12(uv * u_resolution + fract(t) * 137.0) - 0.5;
-  col += grain * 0.018;
-  float vig = 1.0 - 0.22 * dot(uv - 0.5, uv - 0.5) * 1.6;
-  return col * vig;
+vec3 renderScene(vec2 p, vec3 base, float t) {
+  // The crest and reflected sunlight sparkle, while the sun keeps its position.
+  float water = smoothstep(0.527, 0.56, p.y) * (1.0 - smoothstep(0.79,1.0,p.x + (p.y-0.7)*0.85));
+  float sunTrail = exp(-abs(p.x-0.221) * 10.0);
+  float crest = smoothstep(0.51,0.83,base.r);
+  return base + vec3(1.0,0.87,0.6) * glints(p,t) * water * (sunTrail + 0.55*crest);
 }
+
+float waterHorizon() { return waterline(0.527); }
 `;
 
 const SCENE_4_ALPINE_GLSL = `
@@ -960,95 +692,19 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   return acc;
 }
 
-vec3 renderScene(vec2 uv, float aspect, float t) {
-  vec2 par = (u_pointer - 0.5) * 0.04;
-  vec2 rf = evalRippleField(uv, aspect);
-
-  vec3 nightPine = mix(vec3(0.026, 0.058, 0.112), vec3(0.17, 0.27, 0.39), u_daylight);
-  vec3 snowMist = mix(vec3(0.082, 0.148, 0.235), vec3(0.32, 0.44, 0.56), u_daylight);
-  vec3 extCol = mix(snowMist, nightPine, smoothstep(0.18, 0.92, uv.y));
-
-  float slope = 0.36 + 0.15 * fbm2(vec2((uv.x - par.x * 0.4) * 2.9 + 4.0, 1.5));
-  float slopeMask = 1.0 - smoothstep(slope - 0.008, slope + 0.008, uv.y);
-  vec3 ridgeCol = mix(vec3(0.048, 0.092, 0.158), vec3(0.24, 0.35, 0.47), u_daylight);
-  extCol = mix(extCol, ridgeCol, slopeMask);
-
-  float pineLine = 0.28 + 0.08 * noise2(vec2((uv.x - par.x * 0.5) * 26.0, 3.4));
-  float pineMask = 1.0 - smoothstep(pineLine - 0.01, pineLine + 0.01, uv.y);
-  extCol = mix(extCol, mix(vec3(0.020, 0.042, 0.078), vec3(0.13, 0.21, 0.30), u_daylight), pineMask * 0.85);
-
-  for (int layer = 0; layer < 3; layer++) {
-    float fl = float(layer);
-    float density = 8.0 + fl * 7.0;
-    vec2 snowUV = vec2(
-      (uv.x - par.x * (0.25 + fl * 0.18)) * aspect * density + sin(t * 0.38 + uv.y * 2.2 + fl) * 0.35,
-      uv.y * density + t * (0.52 + fl * 0.24)
-    );
-    vec2 sc = floor(snowUV);
-    vec2 sf = fract(snowUV) - 0.5;
-    vec2 rnd = hash22(sc + fl * 31.7);
-    if (rnd.x > 0.38) {
-      vec2 offset = (rnd - 0.5) * 0.56;
-      float d = length(sf - offset);
-      float rad = (0.07 + 0.10 * fract(rnd.y * 7.1)) * (1.0 - fl * 0.18);
-      float flake = (1.0 - smoothstep(rad * 0.2, rad, d)) * (0.42 - fl * 0.09);
-      extCol += vec3(0.80, 0.89, 1.00) * flake;
-    }
-  }
-
-  vec2 winMin = vec2(0.36, 0.18) + par * 0.18;
-  vec2 winMax = vec2(0.92, 0.86) + par * 0.18;
-  float inWindowX = smoothstep(winMin.x, winMin.x + 0.012, uv.x) * (1.0 - smoothstep(winMax.x - 0.012, winMax.x, uv.x));
-  float inWindowY = smoothstep(winMin.y, winMin.y + 0.012, uv.y) * (1.0 - smoothstep(winMax.y - 0.012, winMax.y, uv.y));
-  float mullionX = 1.0 - 0.88 * exp(-pow(max(abs(uv.x - mix(winMin.x, winMax.x, 0.5)) * 190.0, 0.0), 2.0));
-  float mullionY = 1.0 - 0.78 * exp(-pow(max(abs(uv.y - mix(winMin.y, winMax.y, 0.52)) * 190.0, 0.0), 2.0));
-  float windowMask = inWindowX * inWindowY * mullionX * mullionY;
-
-  float paneEdge = min(min(uv.x - winMin.x, winMax.x - uv.x), min(uv.y - winMin.y, winMax.y - uv.y));
-  float frostRim = (1.0 - smoothstep(0.0, 0.08, max(paneEdge, 0.0))) * windowMask;
-  extCol += vec3(0.55, 0.68, 0.85) * frostRim * 0.14;
-  extCol += vec3(0.95, 0.54, 0.20) * exp(-length(uv - vec2(winMin.x + 0.06, winMin.y + 0.08)) * 3.0) * 0.24;
-
-  vec3 cabinWood = mix(vec3(0.036, 0.020, 0.015), vec3(0.14, 0.10, 0.08), u_daylight);
-  cabinWood *= 0.92 + 0.08 * noise2(vec2(uv.x * 6.0, uv.y * 38.0));
-
-  vec2 hearthOrigin = vec2(0.18, 0.08);
-  vec2 fCoord = (uv - hearthOrigin) * vec2(aspect * 1.4, 1.0);
-
-  float warpA = fbm(vec2(fCoord.x * 6.5, fCoord.y * 4.5 - t * 2.9)) - 0.5;
-  float warpB = fbm2(vec2(fCoord.x * 11.0 + 3.1, fCoord.y * 7.2 - t * 4.1)) - 0.5;
-  float tongueX = fCoord.x + warpA * 0.18 + warpB * 0.08 * (0.4 + fCoord.y * 2.0);
-  float taper = max(0.04, 0.22 * (1.0 - fCoord.y * 1.85) + u_bass * 0.04);
-
-  float flameOuter = (1.0 - smoothstep(taper * 0.35, taper, abs(tongueX)))
-                   * (1.0 - smoothstep(0.04, 0.44 + u_mid * 0.08, fCoord.y))
-                   * smoothstep(-0.04, 0.03, fCoord.y);
-  float flameInner = smoothstep(0.36, 0.86, flameOuter + warpB * 0.28);
-
-  float roomBounce = exp(-length(fCoord) * 1.75) * (0.56 + 0.10 * sin(t * 4.0 + warpA * 3.0) + u_bass * 0.16);
-  vec3 emberRed  = vec3(0.84, 0.26, 0.07);
-  vec3 fireAmber = vec3(0.98, 0.54, 0.16);
-  vec3 fireCream = vec3(1.00, 0.86, 0.48);
-
-  vec3 flameCol = mix(emberRed, fireAmber, smoothstep(0.1, 0.55, flameOuter));
-  flameCol = mix(flameCol, fireCream, flameInner);
-
-  float sillGlow = exp(-abs(uv.y - winMin.y) * 110.0) * inWindowX * 0.35;
-  vec3 interior = cabinWood + fireAmber * (roomBounce * 0.58 + sillGlow) + flameCol * flameOuter * 0.92;
-
-  vec2 sparkGrid = vec2(fCoord.x * 16.0 + sin(t + uv.y * 4.0), uv.y * 14.0 - t * 1.8);
-  vec2 spCell = floor(sparkGrid);
-  vec2 spF = fract(sparkGrid) - 0.5;
-  float spH = hash12(spCell);
-  if (spH > 0.92 && uv.x < 0.36 && uv.y < 0.62) {
-    float spark = exp(-length(spF) * 13.0) * (1.0 - uv.y);
-    interior += fireCream * spark * 0.80;
-  }
-
-  vec3 col = mix(interior, extCol, windowMask);
-  col += fireCream * rf.y * 0.32;
-  return col;
+vec3 renderScene(vec2 p, vec3 base, float t) {
+  // Warm indirect firelight and two snowfall depths beyond the pane.
+  float warm = smoothstep(0.06,0.38,base.r-base.b);
+  float flicker = 0.5*sin(t*6.7) + 0.27*sin(t*9.4) + 0.23*sin(t*15.65);
+  float pane = smoothstep(0.359,0.365,p.x) * (1.0-smoothstep(0.951,0.963,p.x))
+             * smoothstep(0.137-p.x*0.169,0.152-p.x*0.169,p.y)
+             * (1.0-smoothstep(0.565,0.637,p.y)) * smoothstep(0.01,0.09,base.b-base.r);
+  float snow = 0.58*flakes(p,18.0,vec2(-0.20,0.68),t)
+             + 0.28*flakes(p,32.0,vec2(-0.11,0.8),t);
+  return base * (1.0 + warm * (0.10*flicker + 0.055*u_bass)) + vec3(0.8,0.9,1.0)*snow*pane;
 }
+
+float waterHorizon() { return 0.0; }
 `;
 
 const SCENE_5_NEOTOKYO_GLSL = `
@@ -1085,122 +741,45 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   return acc;
 }
 
-vec3 evaluateCinemaBokeh(vec2 uv, float aspect, float t, float mistBlur) {
-  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
-  vec3 bgLow = mix(vec3(0.052, 0.068, 0.112), vec3(0.18, 0.24, 0.34), u_daylight);
-  vec3 bgHigh = mix(vec3(0.020, 0.032, 0.064), vec3(0.11, 0.16, 0.25), u_daylight);
-  vec3 col = mix(bgLow, bgHigh, smoothstep(0.0, 1.0, uv.y));
-
-  col += vec3(0.20, 0.11, 0.11) * exp(-pow(max(abs(uv.y - 0.30) * 3.8, 0.0), 2.0));
-
-  for (int i = 0; i < 12; i++) {
-    float fi = float(i);
-    vec2 seed = hash22(vec2(fi * 5.1 + 2.3, fi * 9.7));
-    vec2 bPos = vec2(
-      (seed.x - 0.5) * aspect * 1.28 + sin(t * 0.15 + fi * 1.3) * 0.05,
-      (seed.y - 0.48) * 0.76
-    );
-    float baseRad = 0.065 + 0.105 * fract(fi * 0.43);
-    float rad = baseRad * (1.0 + mistBlur * 0.24);
-    float innerFeather = mix(0.66, 0.26, mistBlur);
-    float d = length(p - bPos);
-    float disc = 1.0 - smoothstep(rad * innerFeather, rad, d);
-    float edgeRing = smoothstep(rad * 0.48, rad * 0.86, d) * disc * (1.0 - mistBlur * 0.65);
-
-    vec3 cAmber = vec3(0.96, 0.62, 0.28);
-    vec3 cRose  = vec3(0.86, 0.35, 0.43);
-    vec3 cTeal  = vec3(0.18, 0.68, 0.70);
-    vec3 cCream = vec3(0.96, 0.82, 0.56);
-
-    float sel = fract(fi * 0.38);
-    vec3 bCol = sel < 0.36 ? cAmber : (sel < 0.64 ? cTeal : (sel < 0.86 ? cRose : cCream));
-    float pulse = 0.80 + 0.20 * sin(t * 1.3 + fi * 2.2) + u_bass * 0.12 + u_mid * 0.12;
-    col += bCol * (disc * 0.23 + edgeRing * 0.16) * pulse * mix(1.0, 0.82, u_daylight);
-  }
-  return col;
+vec3 renderScene(vec2 p, vec3 base, float t) {
+  // Small glints travel down the glass. Leave the distant tower in soft focus.
+  float column = floor(p.x*52.0);
+  float seed = hash12(vec2(column,5.0));
+  float y = fract(t * (0.035+0.065*seed) + seed*15.0);
+  vec2 d = vec2((fract(p.x*52.0)-0.5)*0.034, p.y-y);
+  float trail = (1.0-smoothstep(0.0,0.0016,abs(d.x))) *
+                smoothstep(-0.075,0.0,d.y)*(1.0-smoothstep(0.0,0.003,d.y));
+  float drop = 1.0-smoothstep(0.0,0.0033,length(d*vec2(1.0,0.72)));
+  float pane = (1.0-smoothstep(0.76,0.88,p.y)) * smoothstep(0.56,0.98,seed);
+  return base + vec3(0.72,0.87,1.0) * pane * (0.36*drop+0.075*trail);
 }
 
-vec3 renderScene(vec2 uv, float aspect, float t) {
-  vec2 par = (u_pointer - 0.5) * 0.045;
-  vec2 rf = evalRippleField(uv, aspect);
-
-  vec2 dropNormal = vec2(0.0);
-  float trailClear = 0.0;
-  float dropCrescent = 0.0;
-
-  for (int layer = 0; layer < 2; layer++) {
-    float fl = float(layer);
-    vec2 scale = vec2(6.5 + fl * 4.5, 2.2 + fl * 1.6);
-    vec2 st = vec2(uv.x * aspect, uv.y) * scale;
-    st.y += t * (0.17 + fl * 0.11);
-
-    vec2 id = floor(st);
-    vec2 f = fract(st) - 0.5;
-    float h = hash12(id + fl * 47.0);
-    if (h < 0.25) continue;
-
-    float cellSafe = (1.0 - smoothstep(0.36, 0.49, abs(f.x))) * (1.0 - smoothstep(0.38, 0.49, abs(f.y)));
-
-    float slide = sin(t * (0.7 + h * 1.1) + h * 12.0) * 0.16;
-    vec2 dropPos = vec2((h - 0.5) * 0.36 + sin(uv.y * 7.0 + h * 10.0) * 0.04, slide);
-    vec2 diff = (f - dropPos) * vec2(1.0, 1.95);
-    float d = length(diff) + 1e-4;
-    float r = (0.12 + 0.065 * fract(h * 7.3)) * cellSafe;
-
-    float mask = (1.0 - smoothstep(r * 0.55, max(r, 0.001), d)) * cellSafe;
-    dropNormal += (diff / (r + 0.05)) * mask * 0.85;
-
-    float dirLight = clamp(dot(diff / d, normalize(vec2(-0.55, -0.82))), 0.0, 1.0);
-    float rimBand = smoothstep(r * 0.45, r * 0.88, d) * mask;
-    dropCrescent += pow(dirLight, 3.0) * rimBand * 0.42;
-
-    float trailX = (1.0 - smoothstep(0.0, max(r * 0.38, 0.001), abs(f.x - dropPos.x))) * cellSafe;
-    float trailY = smoothstep(dropPos.y, 0.44, f.y) * (1.0 - smoothstep(0.32, 0.48, f.y));
-    trailClear = max(trailClear, trailX * trailY * 0.68);
-  }
-
-  vec2 beadGrid = vec2(uv.x * aspect, uv.y) * 24.0;
-  vec2 bid = floor(beadGrid);
-  vec2 bf = fract(beadGrid) - 0.5;
-  float bh = hash12(bid);
-  if (bh > 0.62) {
-    float beadD = length(bf - (hash22(bid) - 0.5) * 0.36);
-    float beadMask = (1.0 - smoothstep(0.05, 0.11, beadD)) * (1.0 - trailClear);
-    dropNormal += bf * beadMask * 0.55;
-    float beadGlint = clamp(dot(normalize(bf + 1e-4), vec2(-0.5, -0.8)), 0.0, 1.0);
-    dropCrescent += beadGlint * beadMask * 0.16;
-  }
-
-  float clearMask = clamp(length(dropNormal) * 1.8 + trailClear + rf.y, 0.0, 1.0);
-  vec2 refractedUV = uv - par - dropNormal * 0.095 + vec2(rf.x);
-  vec3 bokehCol = evaluateCinemaBokeh(refractedUV, aspect, t, 1.0 - clearMask);
-
-  vec3 col = mix(bokehCol * 0.90 + vec3(0.022, 0.032, 0.048), bokehCol * 1.16, clearMask);
-  col += vec3(0.96, 0.82, 0.66) * (dropCrescent + rf.y * 0.30) * (0.85 + u_high * 0.45);
-
-  return col;
-}
+float waterHorizon() { return 0.0; }
 `;
 
 const COMMON_FRAGMENT_MAIN_GLSL = `
 void main() {
   vec2 uv = v_uv;
   float aspect = max(u_resolution.x / max(u_resolution.y, 1.0), 0.25);
-  vec3 col = renderScene(uv, aspect, u_time);
+  vec2 p = u_frame.xy + vec2(uv.x, 1.0-uv.y)*u_frame.zw;
+  vec3 base = texture(u_photo,p).rgb;
+  vec3 col = mix(base, renderScene(p,base,u_time), u_motion);
 
-  // Circadian sky color-temperature tint & nocturnal atmosphere envelope
-  vec3 skyTint = clamp(u_skyTint, vec3(0.45), vec3(1.65));
-  float skyWeight = mix(0.72, 1.0, smoothstep(0.0, 0.78, uv.y));
-  col *= mix(vec3(1.0), skyTint, skyWeight);
-  col *= mix(1.05, 0.93, clamp(u_nightFactor, 0.0, 1.0) * (1.0 - clamp(u_daylight, 0.0, 1.0)) * 0.32);
-
-  // World-specific Harmonia touch & keyboard luminescence bloom
-  col += evalWorldHarmoniaBloom(uv, aspect, u_time);
-
-  // Subtle mid-crossfade optical bloom when blending two scenes
-  float transBloom = 1.0 + 0.04 * sin(clamp(u_transition, 0.0, 1.0) * 3.14159265) * float(u_sceneFrom != u_sceneTo);
-  col = acesFilm(col * 1.06 * transBloom);
-  col = pow(max(col, vec3(0.0)), vec3(0.92));
+  // Embedded textures are already display-referred. Keep the original grade
+  // near the default 21:30 profile instead of applying a second film curve.
+  float daylight = clamp(u_daylight,0.0,1.0);
+  float light = 0.92 + 0.08*(1.0-u_nightFactor) + daylight*0.065;
+  vec3 tint = mix(vec3(1.0),u_skyTint,0.36);
+  col *= light * tint;
+  col += (1.0-col)*daylight*0.052*smoothstep(0.05,0.88,uv.y);
+  if (u_frame.w > 1.0) {
+    float edge = min(p.y, 1.0-p.y);
+    float feather = min(0.09, (u_frame.w-1.0)*0.35);
+    col = mix(vec3(0.024,0.043,0.078), col, smoothstep(0.0,feather,edge));
+  }
+  col += vec3(0.72,0.90,1.0) * touchLight(uv,aspect,waterHorizon());
+  col += evalWorldHarmoniaBloom(uv, aspect, u_time) * 0.68;
+  col = clamp(col, 0.0, 1.0);
 
   // Exponential sleep ritual luminance fade-out into serene pure black
   float sleepGate = clamp(u_sleepDim, 0.0, 1.0);
@@ -1295,7 +874,7 @@ function renderHarmoniaBlooms2D(ctx, width, height, scene, blooms, t) {
       ctx.arc(hx, height * 0.80, width * 0.045, 0, Math.PI * 2);
       ctx.fill();
     } else if (scene.id === 'abyssal-glow') {
-      // Bioluminescent jellyfish pulse rings + floating plankton spores
+      // Bioluminescent grotto pulse rings + floating plankton spores
       ctx.globalAlpha = amp * 0.58;
       ctx.strokeStyle = pal.accent;
       ctx.lineWidth = 2.2;
@@ -1400,71 +979,101 @@ export function renderProceduralWorld2D(ctx, width, height, scene, state = {}) {
     return;
   }
 
-  // Base sky-to-water atmospheric gradient
-  const grad = ctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, daylight > 0.5 ? pal.bgLight : pal.bgDark);
-  grad.addColorStop(0.54, daylight > 0.5 ? pal.horizonLight : pal.horizonDark);
-  grad.addColorStop(1, pal.water);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Subtle circadian color-temperature atmospheric wash
-  if (skyTint) {
-    const tr = Math.round(clampRange(skyTint[0], 0.5, 1.5) * 180);
-    const tg = Math.round(clampRange(skyTint[1], 0.5, 1.5) * 180);
-    const tb = Math.round(clampRange(skyTint[2], 0.5, 1.5) * 180);
-    ctx.fillStyle = `rgba(${tr}, ${tg}, ${tb}, 0.12)`;
-    ctx.fillRect(0, 0, width, height);
-  }
-
-  // Primary atmospheric focal glow (lantern / sun / aurora / hearth / bokeh)
-  const gx = width * (scene.id === 'alpine-hearth' ? 0.22 : scene.id === 'kyoto-rain' ? 0.28 : 0.52 + (px - 0.5) * 0.08);
-  const gy = height * (scene.id === 'alpine-hearth' ? 0.78 : scene.id === 'aurora-fjord' ? 0.34 : 0.46 + (py - 0.5) * 0.06);
-  const radius = Math.max(width, height) * (0.42 + bass * 0.08);
-  const radial = ctx.createRadialGradient(gx, gy, radius * 0.03, gx, gy, radius);
-  radial.addColorStop(0, `${pal.glow}66`);
-  radial.addColorStop(0.45, `${pal.accent}2e`);
-  radial.addColorStop(1, `${pal.bgDark}00`);
-  ctx.fillStyle = radial;
-  ctx.fillRect(0, 0, width, height);
-
-  // Scene-specific procedural artistry layers
-  if (scene.id === 'aurora-fjord' || scene.id === 'golden-coast') {
-    for (let band = 0; band < 4; band += 1) {
-      ctx.beginPath();
-      const baseY = height * (scene.id === 'aurora-fjord' ? 0.22 + band * 0.07 : 0.62 + band * 0.08);
-      ctx.moveTo(0, baseY);
-      for (let x = 0; x <= width; x += Math.max(24, width / 28)) {
-        const wave = Math.sin(x * 0.006 + t * (0.5 + band * 0.15) + band) * height * (0.035 + mid * 0.015);
-        ctx.lineTo(x, baseY + wave);
-      }
-      ctx.lineTo(width, height);
-      ctx.lineTo(0, height);
-      ctx.closePath();
-      ctx.fillStyle = band % 2 === 0 ? `${pal.accent}1f` : `${pal.secondary}1a`;
-      ctx.fill();
+  const opacity = ctx.globalAlpha ?? 1;
+  const photo = state.photos?.[scene.id];
+  const frame = state.frames?.get(scene.id);
+  if (photo && frame) {
+    const [x, y, w, h] = frame;
+    const { naturalWidth: iw, naturalHeight: ih } = photo;
+    if (h > 1) {
+      const top = -y * height / h;
+      const bottom = top + height / h;
+      ctx.fillStyle = '#060b14';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(photo, x * iw, 0, w * iw, ih, 0, top, width, bottom - top);
+      const veil = ctx.createLinearGradient(0, top, 0, bottom);
+      const feather = Math.min(0.09, (h - 1) * 0.35);
+      veil.addColorStop(0, '#060b14');
+      veil.addColorStop(feather, '#060b1400');
+      veil.addColorStop(1 - feather, '#060b1400');
+      veil.addColorStop(1, '#060b14');
+      ctx.fillStyle = veil;
+      ctx.fillRect(0, 0, width, height);
+    } else {
+      ctx.drawImage(photo, x * iw, y * ih, w * iw, h * ih, 0, 0, width, height);
     }
+    const shade = daylight * 0.05 - (state.nightFactor || 0) * 0.075;
+    ctx.fillStyle = shade > 0 ? '#fff7e9' : '#06102a';
+    ctx.globalAlpha = opacity * Math.abs(shade);
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalAlpha = opacity;
   } else {
-    // Organic bokeh / bioluminescent / snowfall / lantern orbs
-    for (let i = 0; i < 14; i += 1) {
-      const seedA = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
-      const fx = seedA - Math.floor(seedA);
-      const seedB = Math.sin(i * 78.233 + 1.7) * 24634.6345;
-      const fy = seedB - Math.floor(seedB);
+    // Base sky-to-water atmospheric gradient
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, daylight > 0.5 ? pal.bgLight : pal.bgDark);
+    grad.addColorStop(0.54, daylight > 0.5 ? pal.horizonLight : pal.horizonDark);
+    grad.addColorStop(1, pal.water);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
 
-      const ox = ((fx + Math.sin(t * 0.22 + i) * 0.05 + 1) % 1) * width;
-      const oy = ((fy + t * (scene.id === 'abyssal-glow' ? -0.02 : 0.025) + 10) % 1) * height;
-      const r = Math.max(12, Math.min(width, height) * (0.022 + (i % 5) * 0.014) * (1 + high * 0.15));
+    // Subtle circadian color-temperature atmospheric wash
+    if (skyTint) {
+      const tr = Math.round(clampRange(skyTint[0], 0.5, 1.5) * 180);
+      const tg = Math.round(clampRange(skyTint[1], 0.5, 1.5) * 180);
+      const tb = Math.round(clampRange(skyTint[2], 0.5, 1.5) * 180);
+      ctx.fillStyle = `rgba(${tr}, ${tg}, ${tb}, 0.12)`;
+      ctx.fillRect(0, 0, width, height);
+    }
 
-      const orbGrad = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
-      const colorHex = i % 2 === 0 ? pal.accent : pal.secondary;
-      orbGrad.addColorStop(0, `${colorHex}55`);
-      orbGrad.addColorStop(0.65, `${colorHex}22`);
-      orbGrad.addColorStop(1, `${colorHex}00`);
-      ctx.fillStyle = orbGrad;
-      ctx.beginPath();
-      ctx.arc(ox, oy, r, 0, Math.PI * 2);
-      ctx.fill();
+    // Primary atmospheric focal glow (lantern / sun / aurora / hearth / bokeh)
+    const gx = width * (scene.id === 'alpine-hearth' ? 0.22 : scene.id === 'kyoto-rain' ? 0.28 : 0.52 + (px - 0.5) * 0.08);
+    const gy = height * (scene.id === 'alpine-hearth' ? 0.78 : scene.id === 'aurora-fjord' ? 0.34 : 0.46 + (py - 0.5) * 0.06);
+    const radius = Math.max(width, height) * (0.42 + bass * 0.08);
+    const radial = ctx.createRadialGradient(gx, gy, radius * 0.03, gx, gy, radius);
+    radial.addColorStop(0, `${pal.glow}66`);
+    radial.addColorStop(0.45, `${pal.accent}2e`);
+    radial.addColorStop(1, `${pal.bgDark}00`);
+    ctx.fillStyle = radial;
+    ctx.fillRect(0, 0, width, height);
+
+    // Scene-specific procedural artistry layers
+    if (scene.id === 'aurora-fjord' || scene.id === 'golden-coast') {
+      for (let band = 0; band < 4; band += 1) {
+        ctx.beginPath();
+        const baseY = height * (scene.id === 'aurora-fjord' ? 0.22 + band * 0.07 : 0.62 + band * 0.08);
+        ctx.moveTo(0, baseY);
+        for (let x = 0; x <= width; x += Math.max(24, width / 28)) {
+          const wave = Math.sin(x * 0.006 + t * (0.5 + band * 0.15) + band) * height * (0.035 + mid * 0.015);
+          ctx.lineTo(x, baseY + wave);
+        }
+        ctx.lineTo(width, height);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fillStyle = band % 2 === 0 ? `${pal.accent}1f` : `${pal.secondary}1a`;
+        ctx.fill();
+      }
+    } else {
+      // Organic bokeh / bioluminescent / snowfall / lantern orbs
+      for (let i = 0; i < 14; i += 1) {
+        const seedA = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
+        const fx = seedA - Math.floor(seedA);
+        const seedB = Math.sin(i * 78.233 + 1.7) * 24634.6345;
+        const fy = seedB - Math.floor(seedB);
+
+        const ox = ((fx + Math.sin(t * 0.22 + i) * 0.05 + 1) % 1) * width;
+        const oy = ((fy + t * (scene.id === 'abyssal-glow' ? -0.02 : 0.025) + 10) % 1) * height;
+        const r = Math.max(12, Math.min(width, height) * (0.022 + (i % 5) * 0.014) * (1 + high * 0.15));
+
+        const orbGrad = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
+        const colorHex = i % 2 === 0 ? pal.accent : pal.secondary;
+        orbGrad.addColorStop(0, `${colorHex}55`);
+        orbGrad.addColorStop(0.65, `${colorHex}22`);
+        orbGrad.addColorStop(1, `${colorHex}00`);
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -1476,13 +1085,13 @@ export function renderProceduralWorld2D(ctx, width, height, scene, state = {}) {
     const rr = (0.02 + rp.progress * 0.28) * Math.max(width, height);
     const alpha = Math.max(0, (1 - rp.progress) * 0.42 * (rp.strength ?? 1));
     ctx.strokeStyle = pal.glow;
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = opacity * alpha;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(rx, ry, rr, 0, Math.PI * 2);
     ctx.stroke();
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = opacity;
 
   // World-specific Harmonia blooms on Canvas2D fallback
   if (blooms.length > 0) {
@@ -1491,7 +1100,7 @@ export function renderProceduralWorld2D(ctx, width, height, scene, state = {}) {
 
   // Exponential sleep ritual luminance veil
   if (sleepDim < 0.999) {
-    ctx.globalAlpha = clamp01(1 - sleepDim);
+    ctx.globalAlpha = opacity * clamp01(1 - sleepDim);
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, width, height);
   }
@@ -1565,11 +1174,16 @@ export class LivingWorldRenderer {
     this._scenePrograms = new Array(WORLD_SCENES.length).fill(null);
     this._vao = null;
 
+    this.photos = options.photos || {};
+    this._frames = new Map();
+    this._portrait = [];
+    this.immersive = false;
+    this._zoom = 0;
+
     if (options.circadianProfile && typeof options.circadianProfile === 'object') {
       this.setCircadianProfile(options.circadianProfile, true);
     }
 
-    this.lanternX = this.lanternTarget = 0.25;
     this.shaderMs = 0;
     this._initGraphicsContext(Boolean(options.forceCanvas2D));
     this.resize();
@@ -1612,10 +1226,18 @@ export class LivingWorldRenderer {
           this._setupWebGL2(gl);
           this.gl = gl;
           this.backend = 'webgl2';
+          this._onLost = event => event.preventDefault();
+          this._onRestore = () => {
+            this._scenePrograms.fill(null);
+            this._setupWebGL2(gl);
+            this.resize();
+          };
+          this.canvas.addEventListener?.('webglcontextlost', this._onLost);
+          this.canvas.addEventListener?.('webglcontextrestored', this._onRestore);
           return;
         }
-      } catch {
-        // Fall through cleanly to artistic 60fps Canvas2D fallback
+      } catch (error) {
+        console.warn('WebGL setup failed', error);
       }
     }
 
@@ -1661,11 +1283,15 @@ export class LivingWorldRenderer {
     }
 
     const entry = {
+      scene: WORLD_SCENES[idx],
+      texture: null,
       program: prog,
       uniforms: {
         u_resolution: gl.getUniformLocation(prog, 'u_resolution'),
         u_time: gl.getUniformLocation(prog, 'u_time'),
-        u_lanternX: gl.getUniformLocation(prog, 'u_lanternX'),
+        u_photo: gl.getUniformLocation(prog, 'u_photo'),
+        u_frame: gl.getUniformLocation(prog, 'u_frame'),
+        u_motion: gl.getUniformLocation(prog, 'u_motion'),
         u_rippleEnd: gl.getUniformLocation(prog, 'u_rippleEnd'),
         u_bloomEnd: gl.getUniformLocation(prog, 'u_bloomEnd'),
         u_sceneFrom: gl.getUniformLocation(prog, 'u_sceneFrom'),
@@ -1697,6 +1323,15 @@ export class LivingWorldRenderer {
     const targetW = Math.max(1, Math.round(cssW * dpr));
     const targetH = Math.max(1, Math.round(cssH * dpr));
 
+    this._portrait.length = 0;
+    this._zoom = this.immersive ? 1 : 0;
+    for (const [id, image] of Object.entries(this.photos)) {
+      const full = photoFrame(id, targetW, targetH, image.naturalWidth, image.naturalHeight);
+      const compact = portraitFrame(id, cssW, cssH, image.naturalWidth, image.naturalHeight);
+      const frame = new Float32Array(this.immersive || !compact ? full : compact);
+      this._frames.set(id, frame);
+      if (compact) this._portrait.push({ frame, full, compact });
+    }
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
@@ -1704,6 +1339,13 @@ export class LivingWorldRenderer {
     if (this.backend === 'webgl2' && this.gl) {
       this.gl.viewport(0, 0, targetW, targetH);
     }
+  }
+
+  photoCenterY() {
+    const frame = this._frames.get(this.sceneTo.id);
+    // The portrait control area sits below the scene. Center a landscape
+    // postcard on the visible subject rather than on the device midpoint.
+    return frame && frame[3] > 1 ? (0.43 - frame[1]) / frame[3] : 0.5;
   }
 
   setWorld(sceneId, options = {}) {
@@ -1843,8 +1485,16 @@ export class LivingWorldRenderer {
 
   stepState(dtSec) {
     const dt = Math.max(0, Math.min(0.1, Number.isFinite(dtSec) ? dtSec : 1 / 60));
-    this.lanternX += (this.lanternTarget - this.lanternX) * (this.reducedMotion ? 1 : 1 - Math.exp(-dt * 12));
     this.clockSec += dt;
+
+    const zoomTarget = this.immersive ? 1 : 0;
+    if (this._portrait.length && this._zoom !== zoomTarget) {
+      const delta = zoomTarget - this._zoom;
+      this._zoom += this.reducedMotion || Math.abs(delta) < 0.002 ? delta : delta * (1 - Math.exp(-dt * 10));
+      for (const { frame, full, compact } of this._portrait) {
+        for (let i = 0; i < 4; i++) frame[i] = compact[i] + this._zoom * (full[i] - compact[i]);
+      }
+    }
 
     // Respects prefers-reduced-motion: slows shader time velocity smoothly by 85% (0.15x)
     const timeVelocity = this.reducedMotion ? 0.15 : 1.0;
@@ -1904,6 +1554,38 @@ export class LivingWorldRenderer {
     }
   }
 
+  _bindPhoto(gl, entry) {
+    const target = gl.TEXTURE_2D;
+    gl.activeTexture(gl.TEXTURE0);
+    if (entry.texture) {
+      gl.bindTexture(target, entry.texture);
+      return;
+    }
+
+    // Only the two scenes being blended need GPU storage. Keep decoded
+    // sources available for revisits, Canvas2D, and context restoration.
+    for (const old of this._scenePrograms) {
+      if (old?.texture && old.scene !== this.sceneFrom && old.scene !== this.sceneTo) {
+        gl.deleteTexture(old.texture);
+        old.texture = null;
+      }
+    }
+    entry.texture = gl.createTexture();
+    gl.bindTexture(target, entry.texture);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const image = this.photos[entry.scene.id];
+    if (image) {
+      gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    } else {
+      const color = parseInt(entry.scene.palette.bgDark.slice(1), 16);
+      gl.texImage2D(target, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+        new Uint8Array([color >> 16, color >> 8, color, 255]));
+    }
+  }
+
   _drawScenePassGL(gl, entry, w, h, alpha) {
     const u = entry.uniforms;
     gl.useProgram(entry.program);
@@ -1914,7 +1596,10 @@ export class LivingWorldRenderer {
     gl.uniform1f(u.u_transition, this.transitionProgress);
     gl.uniform1f(u.u_alpha, alpha);
     gl.uniform2f(u.u_pointer, this.pointer.x, 1.0 - this.pointer.y);
-    if (u.u_lanternX) gl.uniform1f(u.u_lanternX, this.lanternX);
+    if (typeof gl.createTexture === 'function') this._bindPhoto(gl, entry);
+    gl.uniform1i(u.u_photo, 0);
+    gl.uniform4fv(u.u_frame, this._frames.get(entry.scene.id) || [0, 0, 1, 1]);
+    gl.uniform1f(u.u_motion, this.reducedMotion ? 0 : 1);
     gl.uniform1i(u.u_rippleEnd, this.ripples.uniformEnd);
     gl.uniform1i(u.u_bloomEnd, this.blooms.uniformEnd);
     gl.uniform4fv(u.u_ripples, this._rippleUniformBuffer);
@@ -1935,6 +1620,7 @@ export class LivingWorldRenderer {
 
   _drawWebGL2() {
     const gl = this.gl;
+    if (gl.isContextLost?.()) return;
     const w = this.canvas.width || 1440;
     const h = this.canvas.height || 900;
 
@@ -1979,6 +1665,8 @@ export class LivingWorldRenderer {
     const activeRipples = this.ripples.getActive(this.clockSec);
     const activeBlooms = this.blooms.getActive(this.clockSec);
     const frameState = {
+      photos: this.photos,
+      frames: this._frames,
       timeSec: this.shaderTimeSec,
       daylight: this.daylight,
       skyTint: this.skyTint,
@@ -2035,10 +1723,13 @@ export class LivingWorldRenderer {
   destroy() {
     this.stop();
     if (this.gl) {
+      this.canvas.removeEventListener?.('webglcontextlost', this._onLost);
+      this.canvas.removeEventListener?.('webglcontextrestored', this._onRestore);
       try {
         if (this._vao) this.gl.deleteVertexArray(this._vao);
         for (let i = 0; i < this._scenePrograms.length; i += 1) {
           const entry = this._scenePrograms[i];
+          if (entry?.texture) this.gl.deleteTexture(entry.texture);
           if (entry && entry.program) this.gl.deleteProgram(entry.program);
           this._scenePrograms[i] = null;
         }
@@ -2065,6 +1756,9 @@ export class LivingWorldRenderer {
       transitionProgress: Number(this.transitionProgress.toFixed(4)),
       isTransitioning: this.transitionProgress < 0.999 && this.sceneFrom.id !== this.sceneTo.id,
       backend: this.backend,
+      photosLoaded: this._frames.size,
+      hasPhoto: this._frames.has(this.sceneTo.id),
+      photoCrop: Array.from(this._frames.get(this.sceneTo.id) || []),
       shaderMs: Math.round(this.shaderMs),
       daylight: Number(this.daylight.toFixed(4)),
       nightFactor: Number(this.nightFactor.toFixed(4)),

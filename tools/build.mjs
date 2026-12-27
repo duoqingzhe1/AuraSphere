@@ -36,6 +36,7 @@ if (selfTest) {
   }
   const bundle = await build({
     entryPoints: [path.resolve(rootDir, probeRel)],
+    loader: { '.webp': 'dataurl' },
     bundle: true,
     minify: true,
     write: false,
@@ -119,6 +120,7 @@ if (!fs.existsSync(entryAbs)) {
 
 const jsResult = await build({
   entryPoints: [entryAbs],
+  loader: { '.webp': 'dataurl' },
   bundle: true,
   minify: true,
   write: false,

@@ -1,5 +1,5 @@
 /**
- * AuraSphere · 灵境 2.0 — Main Spatial Consumer Application Orchestrator
+ * AuraSphere · 灵境 2.1.1 — Main Spatial Consumer Application Orchestrator
  * Connects the 60fps WebGL2 LivingWorldRenderer, Fluid StardustTrailRenderer,
  * 24h CircadianSkyController, Harmonia 8-String Spatial Instrument, Exponential SleepRitualController,
  * Procedural SpatialAudioEngine, Rotary Flow Timer, Ritual Drawers, and window.__AURASPHERE__.
@@ -17,6 +17,7 @@ import {
 import {
   CircadianSkyController,
 } from '../worlds/circadian-sky.mjs';
+import { loadScenePhotos } from '../worlds/scene-photos.mjs';
 import { StardustTrailRenderer } from '../worlds/stardust-trail.mjs';
 import {
   LivingWorldRenderer,
@@ -33,13 +34,13 @@ import {
 import { SpotlightZenController } from './spotlight-zen.mjs';
 
 const THEME_STORAGE_KEY = 'aurasphere.theme.v1';
-const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.1.0';
+const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.1.1';
 
 const WORLD_BAR_SUBTITLES = Object.freeze({
-  'kyoto-rain': '苔庭檐滴 · 暖灯映水与五声泛音',
+  'kyoto-rain': '金阁听雨 · 池上金影与五声泛音',
   'aurora-fjord': '午夜峡湾 · 极光绸缎与星穹镜水',
-  'abyssal-glow': '幽蓝天光 · 水母浮游与深海微澜',
-  'golden-coast': '海岸列车 · 碎金暮色与微风胶片',
+  'abyssal-glow': '蓝洞微光 · 岩隙天光与银鱼群',
+  'golden-coast': '海岬晚霞 · 碎金暮色与微风胶片',
   'alpine-hearth': '雪夜木屋 · 琥珀炉火与松林落雪',
   'neotokyo-glass': '城市夜窗 · 琉璃雨滴与柔焦霓虹',
 });
@@ -79,7 +80,8 @@ function isMobileViewport() {
   return typeof window !== 'undefined' && window.innerWidth <= 768;
 }
 
-function initAuraSphereApp() {
+async function initAuraSphereApp() {
+  const photos = await loadScenePhotos();
   const worldCanvas = document.getElementById('worldCanvas');
   const stardustCanvas = document.getElementById('stardustCanvas');
   let activeTheme = readInitialTheme();
@@ -155,6 +157,7 @@ function initAuraSphereApp() {
   });
 
   worldRenderer = new LivingWorldRenderer(worldCanvas, {
+    photos,
     initialScene: activeWorldId,
     circadianProfile: circadianSky.getProfile(),
     crossfadeDurationSec: 1.8,
@@ -377,13 +380,6 @@ function initAuraSphereApp() {
 
   const dockWave = new DockMicroWaveform(document.getElementById('dockWaveCanvas'));
 
-  const alignScenery = () => {
-    const drawer = document.body.dataset.hasDrawer === 'true';
-    const offset = Math.min(222, innerWidth * 0.22 + 12);
-    worldRenderer.lanternTarget = drawer && !isMobileViewport()
-      ? Math.max(0.075, Math.min(0.25, 0.5 - (offset + 248) / innerWidth)) : 0.25;
-  };
-
   // 5. Initialize Ritual Drawers & Harmonia 8-String Spatial Instrument Pod
   const ritualDrawers = new RitualDrawersController({
     audioEngine,
@@ -391,13 +387,13 @@ function initAuraSphereApp() {
     getWorldId: () => activeWorldId,
     getTheme: () => activeTheme,
     getWorldCanvas: () => worldCanvas,
+    getPhotoCenter: () => worldRenderer.photoCenterY(),
     getStardustCanvas: () => stardustCanvas,
     getCircadianState: () => circadianSky.getState(),
     flushWorldFrame: () => worldRenderer.renderFrame(),
     flushStardustFrame: () => stardustRenderer.stepAndRender(0),
     onLoadMix: id => loadMix(id),
     onDrawerOpenChange: (drawerId) => {
-      alignScenery();
       if (drawerId && isMobileViewport() && harmoniaPad && harmoniaPad.isOpen) {
         harmoniaPad.setOpen(false, { fromMobileExclusion: true });
       }
@@ -827,7 +823,6 @@ function initAuraSphereApp() {
   // 13. Resize & Reduced-Motion Synchronization
   const handleResize = () => {
     worldRenderer.resize();
-    alignScenery();
     stardustRenderer.resize();
     updateWorldTabsGlider(true, true);
     ritualDrawers.refreshDockGlider();
@@ -941,6 +936,7 @@ function initAuraSphereApp() {
       : Math.max(0.001, Math.min(0.08, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 
+    worldRenderer.immersive = spotlightZen.isZen;
     audioEngine.stepCrossfade(nowMs);
     const reactive = audioEngine.getAudioReactiveState(nowMs);
     worldRenderer.setAudioReactive(reactive);

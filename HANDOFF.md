@@ -1,9 +1,9 @@
-# AuraSphere · 灵境 2.1 工程交接
+# AuraSphere · 灵境 2.1.1 工程交接
 
 ## 1. 版本与验收范围
 
-- `2.1.0` 的入口是 `src/index.html` 和 `src/ui/app.mjs`。发布文件为 `dist/index.html`，以 `package.json` 的 `homepage` 为分享基址。分支部署时请先核对这个地址。
-- 29 项单测覆盖音频、渲染、配方、标签布局和本地记录。用支持 WebGL2 的浏览器直接打开本地文件验证，三视口为 1440×900、1920×1080、390×844。两种主题都以 2× 像素密度检查，另外检查 1280×720、1024×768 与 800×700 同时展开琴垫和抽屉的布局。
+- `2.1.1` 的入口是 `src/index.html` 和 `src/ui/app.mjs`。发布文件为 `dist/index.html`，以 `package.json` 的 `homepage` 为分享基址。分支部署时请先核对这个地址。
+- 33 项单测覆盖音频、渲染、配方、标签布局、本地记录、选图和手机取景。用支持 WebGL2 的浏览器直接打开本地文件验证，三视口为 1440×900、1920×1080、390×844。两种主题都以 2× 像素密度检查，另外检查 1280×720、1024×768 与 800×700 同时展开琴垫和抽屉的布局。
 - 验收参考值为 1440×900 默认状态下约 79.5% 风景无遮挡，标题及计时对比度目标 ≥7∶1，主要按钮 ≥4.5∶1。对比度以明暗背景与 CSS 色值估算，未覆盖每个光效像素或各平台辅助技术。
 - E2E 分开计量首个 WebGL2 程序编译链接（<1000 ms）和页面导航到接口就绪（<4500 ms）。两者受图形驱动和机器负载影响。Canvas 2D 降级可以使用，但无法代替 WebGL2 验收。
 - Pages 工作流自动执行单测、打包、公开文件检查和产物一致性校验。图形、声音与交互验收在推送前本地执行。
@@ -17,9 +17,13 @@
 - **`sleep-ritual.mjs`**：`computeSleepFadeEnvelope(elapsedSec, totalSec)` 提供音频与画面亮度双通道严格单调指数衰减及终点精确归零；`SleepRitualController` 负责 `15 / 30 / 60m` 计时推进与 `wake()` 唤醒恢复。
 - **`spatial-mixer.mjs`**：`SpatialAudioEngine` 统一编排圣堂立体声卷积混响、64 频段 FFT 响应式能量、环境声独立门控 `_ambientDryGate / _ambientWetGate`（保障背景静音时抚弦照常清澈发声）、非破坏性助眠音量乘子 `setSleepVolumeMultiplier` 与自定义混音 JSON 存取。
 
-### 2.2 生成式世界与视觉特效层（`src/worlds/`）
+### 2.2 场景与视觉特效层（`src/worlds/`）
+
+- `src/scenes/` 保存六幅 AI 生成的 1672×941 WebP 图片。`scene-photos.mjs` 负责解码，esbuild 将数据直接写入离线包。`abyssal-glow.webp` 是 03A 蓝洞银鱼，`tests/aura-photos.test.mjs` 校验它的 SHA-256。场景 ID 和配方格式沿用 2.1.0。
+- `framing.mjs` 以原图左上为原点。桌面和沉浸模式等比铺满，窄屏常态在导航与计时舱之间取景，图像上下缘在玻璃下渐隐。竖屏明信片从可见主体处取景。调整手机计时舱高度时同步检查取景。
+- WebGL2 保留当前转场所需的纹理，按需上传并在图形上下文恢复后重新加载。Canvas 2D 使用相同的底图与取景，保留切景、触控和渐暗，天气细节有所简化。
 - **`circadian-sky.mjs`**：`computeCircadianProfile(minutesOfDay)` 使用周期保单调三次 Hermite 插值（`0` 与 `1440` 精确闭合），输出 `daylight`、`nightFactor`、`solarWarmth` 与三维色温乘子 `skyTint`；`CircadianSkyController` 管理 `auto`（本机时钟同步）与 `manual` 拖拽模式。
-- **`webgl-scenes.mjs`**：`LivingWorldRenderer` 采用 **6 套按场景独立惰性编译的 GLSL ES 3.00 片元着色器**（`SCENE_FRAGMENT_SHADERS[0..5]`），配合硬件 Alpha 双通叠化实现 `1.8 s` 融景切换；内置 `RippleRingBuffer(8)` 与 `BloomRingBuffer(6)` 驱动 6 座世界专属触音奇观；支持 `setCircadianProfile`、`setSleepBrightness` 及完整 Canvas 2D 降级渲染。
+- **`webgl-scenes.mjs`**：`LivingWorldRenderer` 采用 **6 套按场景独立惰性编译的 GLSL ES 3.00 片元着色器**（`SCENE_FRAGMENT_SHADERS[0..5]`），配合硬件 Alpha 双通叠化实现 `1.8 s` 融景切换；内置 `RippleRingBuffer(8)` 与 `BloomRingBuffer(6)` 驱动 6 座世界专属触音奇观；支持 `setCircadianProfile`、`setSleepBrightness` 及 Canvas 2D 降级渲染。
 - **`stardust-trail.mjs`**：`StardustTrailRenderer` 预分配 `128` 粒子池 + `22` 节点丝带队列，并预烘焙 3 枚 `64×64` 六阶径向高斯柔光离屏精灵（零每帧 GC），通过 `recordPointer`（含 `> 140px` 跳点自动断笔）与 `spawnHarmoniaBurst` 渲染星尘轨迹。
 - **`breathing-geometry.mjs` & `postcard-renderer.mjs`**：八瓣虹彩 $C^1$ 连续呼吸花朵与 `1600×1000` 声音明信片 2.0 离屏合成器（叠加 `worldCanvas` + `stardustCanvas` + 昼夜天光印记 + 6 轨混音星群）。
 
@@ -64,10 +68,13 @@ npm test
 npm run build
 npm run check:public
 npm run check:e2e
+npm run check:scenes
 git diff --check
 ```
 
-`qc/verify-public.cjs` 查验跟踪文件、未忽略的新文件及产物，包括 LF、私人路径、凭据格式、PNG 文本元数据、离线策略与外链资源。提交前再人工检查文件清单、截图内容与 Git 作者信息。保留 `default-src 'none'`、`connect-src 'none'`，脚本与样式内联，图片和媒体使用 data 或 blob。浏览器验收需 0 个外部请求、0 个页面错误、19 张截图。截图和本机运行日志不要直接提交，公开展示图由人工从全新浏览器环境挑选。
+`qc/verify-public.cjs` 查验跟踪文件、未忽略的新文件及产物，包括 LF、私人路径、凭据格式、PNG 文本元数据、WebP 单帧结构、内嵌图与源文件一致性、离线策略与外链资源。提交前再人工检查文件清单、截图内容与 Git 作者信息。保留 `default-src 'none'`、`connect-src 'none'`，脚本与样式内联，图片和媒体使用 data 或 blob。浏览器验收需 0 个外部请求、0 个页面错误、19 张截图。截图和本机运行日志不要直接提交，公开展示图由人工从全新浏览器环境挑选。
+
+`qc/scene-checks.cjs` 用两种渲染方式分别测试六个场景的宽屏和竖屏输出，另测竖屏沉浸两次和 WebGL2 上下文恢复一次。共 27 次像素抽样，单次 RGB 平均绝对偏差须小于 16（每通道满量程 255）。如需留图，设置 `AURASPHERE_SCENE_DIR` 为空目录。该检查允许昼夜光效产生小幅亮度差异。
 
 ## 5. 后续候选方向
 

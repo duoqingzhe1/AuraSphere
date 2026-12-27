@@ -82,9 +82,9 @@ const CUSTOM_MIX_STORAGE_KEY = 'aurasphere.customMixes.v1';
 export const SCENE_RECIPES = Object.freeze({
   'kyoto-rain': Object.freeze({
     id: 'kyoto-rain',
-    title: '京都夜雨 · 苔庭檐滴',
+    title: '京都夜雨 · 金阁听雨',
     shortTitle: '京都夜雨',
-    subtitle: 'Moss Garden Eaves & Felt Piano',
+    subtitle: 'Pavilion Eaves & Felt Piano',
     composerMood: 'zen',
     composerLevel: 0.62,
     binauralMode: 'alpha',
@@ -122,9 +122,9 @@ export const SCENE_RECIPES = Object.freeze({
 
   'abyssal-glow': Object.freeze({
     id: 'abyssal-glow',
-    title: '深海微光 · 水母浮游',
+    title: '深海微光 · 蓝洞银鱼',
     shortTitle: '深海微光',
-    subtitle: 'Bioluminescent Drift & Sanctuary Pad',
+    subtitle: 'Blue Grotto & Sanctuary Pad',
     composerMood: 'cosmos',
     composerLevel: 0.64,
     binauralMode: 'theta',
@@ -142,7 +142,7 @@ export const SCENE_RECIPES = Object.freeze({
 
   'golden-coast': Object.freeze({
     id: 'golden-coast',
-    title: '落日胶片 · 海岸列车',
+    title: '落日胶片 · 海岬晚霞',
     shortTitle: '落日胶片',
     subtitle: '35mm Sunset Surf & Warm Maj9 Rhodes',
     composerMood: 'lofi',

@@ -14,6 +14,19 @@ const BANNED_DOMAIN_PATTERN =
 const BANNED_DEFENSIVE_RE = new RegExp(BANNED_DEFENSIVE_PATTERN, 'g');
 const BANNED_DOMAIN_RE = new RegExp(BANNED_DOMAIN_PATTERN, 'gi');
 
+// A single VP8 frame with no EXIF, ICC, XMP, animation or trailing chunks.
+function checkPhoto(bytes, name) {
+  assert.ok(bytes.length >= 30, name);
+  assert.equal(bytes.toString('latin1', 0, 4), 'RIFF', name);
+  assert.equal(bytes.readUInt32LE(4) + 8, bytes.length, name);
+  assert.equal(bytes.toString('latin1', 8, 16), 'WEBPVP8 ', name);
+  const size = bytes.readUInt32LE(16);
+  assert.equal(20 + size + (size % 2), bytes.length, name);
+  assert.equal(bytes.toString('hex', 23, 26), '9d012a', name);
+  assert.equal(bytes.readUInt16LE(26) & 0x3fff, 1672, name);
+  assert.equal(bytes.readUInt16LE(28) & 0x3fff, 941, name);
+}
+
 function auditRepositoryFileHygiene(bundlePath = bundle) {
   const names = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
     { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
@@ -26,10 +39,20 @@ function auditRepositoryFileHygiene(bundlePath = bundle) {
     /-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----/,
     /https?:\/\/[^/\s]+:[^/\s]+@/i,
   ];
+  // Always audit the source images before checking their bundled forms.
+  files.delete(bundlePath);
+  files.add(bundlePath);
+  const photos = new Set();
   for (const file of files) {
     const name = path.relative(ROOT, file);
     assert.ok(!/(?:^|[\\/])(?:\.env|credentials|id_rsa)(?:\.|$)/i.test(name), name);
     const bytes = fs.readFileSync(file);
+    if (/\.webp$/i.test(name)) {
+      assert.equal(path.dirname(file), path.join(ROOT, 'src/scenes'), name);
+      checkPhoto(bytes, name);
+      photos.add(bytes.toString('base64'));
+      continue;
+    }
     if (/\.png$/i.test(name)) {
       assert.equal(bytes.readUInt32BE(0), 0x89504e47);
       for (let pos = 8; pos + 12 <= bytes.length; pos += bytes.readUInt32BE(pos) + 12) {
@@ -37,7 +60,21 @@ function auditRepositoryFileHygiene(bundlePath = bundle) {
       }
       continue;
     }
-    const raw = bytes.toString('utf8');
+    let raw = bytes.toString('utf8');
+    if (file === bundlePath) {
+      // Compare the complete encoded bytes against approved files before
+      // running the text-only rules on the surrounding JS, CSS and HTML.
+      const embedded = [];
+      raw = raw.replace(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g, (_, data) => {
+        embedded.push(data);
+        return 'data:image/webp;base64,';
+      });
+      assert.equal(embedded.length, 6, 'Expected six embedded photographs');
+      assert.equal(new Set(embedded).size, 6, 'Duplicate photograph');
+      for (const data of embedded) {
+        assert.ok(photos.has(data), 'Unrecognized embedded photograph');
+      }
+    }
     assert.ok(!raw.includes('\r') && !raw.includes('\0'), name + ' must use LF text');
     for (const re of privateData) assert.ok(!re.test(raw), name + ' private identifiers or credentials, rule ' + privateData.indexOf(re));
     if (!name.endsWith('.md') && !name.endsWith('.yml')) {
@@ -47,6 +84,7 @@ function auditRepositoryFileHygiene(bundlePath = bundle) {
     assert.ok(!raw.match(BANNED_DOMAIN_RE), name + ' domain gate');
   }
 
+  assert.equal(photos.size, 6, 'Expected six different scene assets');
   const html = fs.readFileSync(bundlePath, 'utf8');
   const policy = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/i)?.[1];
   assert.equal(policy, "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none';");

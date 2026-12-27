@@ -1,5 +1,5 @@
 /**
- * Purpose: Headless Edge 2x Retina E2E, Spatial Instrument/Circadian/Sleep Functional & 24-Point Consumer Design Audit Suite for AuraSphere 2.1.0
+ * Purpose: Headless Edge 2x Retina E2E, Spatial Instrument/Circadian/Sleep Functional & 24-Point Consumer Design Audit Suite for AuraSphere 2.1.1
  * Input: Single-file offline bundle `dist/index.html` loaded strictly via `file://` protocol
  * Output: Structured JSON audit report + 19 high-DPI (deviceScaleFactor=2) Retina PNG screenshots
  * Run: `node qc/aurasphere-e2e.cjs [path/to/dist/index.html]`
@@ -8,7 +8,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
+const { loadPlaywright, resolveEdgePath } = require('./browser.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -18,37 +18,10 @@ const targetPath = path.resolve(targetArg);
 const targetUrl = /^https?:\/\//i.test(targetArg) ? targetArg : pathToFileURL(targetPath).href;
 const shotDir = process.env.AURASPHERE_SHOT_DIR
   ? path.resolve(process.env.AURASPHERE_SHOT_DIR)
-  : path.resolve(ROOT, 'qc', 'screenshots_v3', String(Date.now()));
+  : path.resolve(ROOT, 'qc', 'screenshots_v4', String(Date.now()));
 
 const { auditRepositoryFileHygiene, BANNED_DEFENSIVE_PATTERN, BANNED_DOMAIN_PATTERN } =
   require('./verify-public.cjs');
-
-function loadPlaywright() {
-  const candidates = [
-    process.env.PLAYWRIGHT_PATH,
-    process.env.APPDATA && path.join(process.env.APPDATA, 'npm/node_modules/@playwright/mcp/node_modules/playwright'),
-    path.join(os.homedir(), 'AppData/Roaming/npm/node_modules/@playwright/mcp/node_modules/playwright'),
-    'playwright'
-  ].filter(Boolean);
-  for (const cand of candidates) {
-    try {
-      return require(cand);
-    } catch {}
-  }
-  throw new Error('Playwright runtime not found. Set PLAYWRIGHT_PATH to local playwright module.');
-}
-
-function resolveEdgePath() {
-  if (process.env.EDGE_PATH && fs.existsSync(process.env.EDGE_PATH)) return process.env.EDGE_PATH;
-  if (process.platform === 'win32') {
-    const candidates = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]
-      .filter(Boolean).map(base => path.join(base, 'Microsoft', 'Edge', 'Application', 'msedge.exe'));
-    for (const p of candidates) {
-      if (fs.existsSync(p)) return p;
-    }
-  }
-  return undefined;
-}
 
 function readPngDimensions(buf) {
   assert.ok(buf.length >= 24, 'PNG file too short');
@@ -354,10 +327,12 @@ async function auditConsumerOpticalGates(page, themeName) {
     // 1. Cold Boot Speed, Gate A01 (>= 79% Unobstructed Canvas), Stardust Mouse Sweep & Shot 01
     const bootT0 = Date.now();
     await page.goto(targetUrl);
-    await page.waitForFunction(() => Boolean(window.__AURASPHERE__ && window.__AURASPHERE__.version === '2.1.0' && window.__AURASPHERE__.getState().worldEngine));
+    await page.waitForFunction(version => Boolean(window.__AURASPHERE__?.version === version && window.__AURASPHERE__.getState().worldEngine), require('../package.json').version);
     const bootMs = Date.now() - bootT0;
     const engine = await page.evaluate(() => window.__AURASPHERE__.getState().worldEngine);
     assert.equal(engine.backend, 'webgl2');
+    assert.equal(engine.photosLoaded, 6);
+    assert.ok(engine.hasPhoto);
     assert.ok(engine.shaderMs < 1000, 'Initial WebGL2 compile and link: ' + engine.shaderMs + ' ms (budget < 1000 ms)');
     assert.ok(bootMs < 4500, `Boot + WebGL2 shader compile took too long: ${bootMs}ms (must be < 4500ms)`);
 
@@ -992,7 +967,7 @@ async function auditConsumerOpticalGates(page, themeName) {
         {
           ok: true,
           app: 'AuraSphere',
-          version: '2.1.0',
+          version: require('../package.json').version,
           filesAudited,
           studio,
           bootMs,
