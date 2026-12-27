@@ -1,0 +1,221 @@
+/**
+ * AuraSphere · 灵境 2.0 — Apple visionOS Liquid Glass & Xiaxia Motion Optical Tokens
+ * Dual Optical Themes: 曜石暗夜 (obsidian, default) ⇄ 晨雾凝脂 (mist)
+ * Verified WCAG 2.2 AAA (>= 7:1 primary) & AA+ (>= 4.5:1 secondary/CTA) across 24h circadian worlds.
+ */
+
+:root,
+[data-theme="obsidian"],
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 100% Local Native System Font Stack — Zero External Font Requests */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", monospace;
+
+  /* Concentric Spatial Pod Radii: R_inner = R_outer - Padding */
+  --radius-pod: 22px;
+  --radius-card: 14px;
+  --radius-inner: 10px;
+  --radius-pill: 9999px;
+
+  /* 4px / 8px Spatial Rhythm */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Luminance-Shielded Liquid Glass Surfaces */
+  --bg-canvas: #060911;
+  --glass-blur: blur(28px) saturate(175%);
+  --pod-bg: rgba(10, 14, 22, 0.84);
+  --drawer-bg: rgba(11, 15, 24, 0.90);
+  --modal-bg: rgba(11, 15, 24, 0.95);
+  --pod-solid: #0d121c;
+  --card-inner-bg: rgba(255, 255, 255, 0.055);
+  --card-inner-hover: rgba(255, 255, 255, 0.085);
+  --control-bg: rgba(255, 255, 255, 0.075);
+  --control-hover: rgba(255, 255, 255, 0.135);
+  --string-bg: rgba(255, 255, 255, 0.055);
+  --string-hover: rgba(255, 255, 255, 0.105);
+  --string-chord-bg: rgba(252, 211, 77, 0.10);
+  --string-active-glow: rgba(78, 234, 208, 0.34);
+  --glider-bg: rgba(78, 234, 208, 0.18);
+  --glider-border: rgba(78, 234, 208, 0.48);
+  --pod-border: rgba(255, 255, 255, 0.11);
+  --pod-specular: rgba(255, 255, 255, 0.15);
+  --pod-shadow: 0 22px 60px rgba(0, 0, 0, 0.56), inset 0 1px 0 0 var(--pod-specular);
+  --modal-backdrop: rgba(4, 7, 14, 0.48);
+  --hero-halo: radial-gradient(circle, rgba(6, 9, 16, 0.44) 0%, rgba(6, 9, 16, 0.14) 48%, transparent 74%);
+
+  /* 24h Circadian Scrubber Spectrum Track */
+  --circadian-track: linear-gradient(90deg, #0b1328 0%, #162342 17%, #e5987c 25%, #79bee8 40%, #9fd8f7 52%, #f09a4e 74%, #3c335c 84%, #0b1328 100%);
+
+  /* High-Contrast Typography */
+  --ink-primary: #f6f8fc;
+  --ink-secondary: #c5cfe0;
+  --ink-muted: #b0bdd2;
+
+  /* Emotion & Acoustic Accents */
+  --accent-jade: #4eead0;
+  --accent-jade-soft: rgba(78, 234, 208, 0.16);
+  --accent-amber: #fcd34d;
+  --accent-amber-soft: rgba(252, 211, 77, 0.16);
+  --accent-rose: #fda4af;
+  --accent-rose-soft: rgba(253, 164, 175, 0.16);
+  --accent-sky: #7dd3fc;
+  --accent-sky-soft: rgba(125, 211, 252, 0.16);
+  --cta-fill: #0c776c;
+  --cta-hover: #0e897c;
+  --cta-ink: #ffffff;
+  --focus-ring: #7dd3fc;
+
+  /* Slider Track & Thumb */
+  --track-bg: rgba(197, 207, 224, 0.24);
+  --thumb-bg: #f6f8fc;
+  --thumb-ring: rgba(78, 234, 208, 0.48);
+
+  /* Apple Fluid Physics × Xiaxia Motion Springs */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-exit: cubic-bezier(0.32, 0, 0.67, 0);
+  --spring-glider: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-pluck: 90ms;
+  --dur-press: 110ms;
+  --dur-fast: 160ms;
+  --dur-enter: 280ms;
+  --dur-exit: 160ms;
+  --dur-glider: 320ms;
+  --dur-zen: 380ms;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-glider: linear(
+      0, 0.018, 0.072, 0.154, 0.256, 0.37, 0.487, 0.6, 0.703,
+      0.791, 0.863, 0.919, 0.959, 0.986, 1.002, 1.01, 1.012, 1.009, 1.005, 1.002, 1
+    );
+    --spring-smooth: linear(
+      0, 0.012, 0.049, 0.105, 0.176, 0.257, 0.344, 0.433, 0.52,
+      0.602, 0.678, 0.745, 0.804, 0.854, 0.895, 0.928, 0.954, 0.973, 0.987, 0.995, 1
+    );
+  }
+}
+
+/* 晨雾凝脂 Mist Daylight Optical Theme */
+[data-theme="mist"],
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-canvas: #eef2f6;
+  --pod-bg: rgba(248, 250, 252, 0.88);
+  --drawer-bg: rgba(251, 252, 254, 0.94);
+  --modal-bg: rgba(253, 254, 255, 0.97);
+  --pod-solid: #f8fafc;
+  --card-inner-bg: #f1f5f9;
+  --card-inner-hover: #e7edf4;
+  --control-bg: rgba(15, 23, 38, 0.065);
+  --control-hover: rgba(15, 23, 38, 0.115);
+  --string-bg: rgba(15, 23, 38, 0.048);
+  --string-hover: rgba(15, 23, 38, 0.095);
+  --string-chord-bg: rgba(133, 66, 11, 0.09);
+  --string-active-glow: rgba(8, 88, 80, 0.24);
+  --glider-bg: rgba(8, 88, 80, 0.13);
+  --glider-border: rgba(8, 88, 80, 0.38);
+  --pod-border: rgba(15, 23, 38, 0.12);
+  --pod-specular: rgba(255, 255, 255, 0.94);
+  --pod-shadow: 0 18px 48px rgba(15, 23, 38, 0.16), inset 0 1px 0 0 var(--pod-specular);
+  --modal-backdrop: rgba(15, 23, 38, 0.30);
+  --hero-halo: radial-gradient(circle, rgba(248, 250, 252, 0.52) 0%, rgba(248, 250, 252, 0.16) 50%, transparent 74%);
+  --circadian-track: linear-gradient(90deg, #283a61 0%, #3e4f78 17%, #e59377 27%, #5daee0 42%, #82c8f2 54%, #eb9448 74%, #4f4673 86%, #283a61 100%);
+
+  --ink-primary: #0f1726;
+  --ink-secondary: #374357;
+  --ink-muted: #4a576d;
+
+  --accent-jade: #054841;
+  --accent-jade-soft: rgba(5, 72, 65, 0.10);
+  --accent-amber: #85420b;
+  --accent-amber-soft: rgba(133, 66, 11, 0.12);
+  --accent-rose: #be123c;
+  --accent-rose-soft: rgba(190, 18, 60, 0.11);
+  --accent-sky: #0369a1;
+  --accent-sky-soft: rgba(3, 105, 161, 0.12);
+  --cta-fill: #0c776c;
+  --cta-hover: #09635a;
+  --cta-ink: #ffffff;
+  --focus-ring: #0284c7;
+
+  --track-bg: rgba(55, 67, 87, 0.22);
+  --thumb-bg: #085850;
+  --thumb-ring: rgba(8, 88, 80, 0.30);
+}
+
+/* Zero-Smear Theme Switch Guard */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Windows Dark-Mode Native <select> Hygiene */
+[data-theme="obsidian"] select,
+[data-theme="dark"] select,
+[data-theme="obsidian"] option,
+[data-theme="dark"] option {
+  background-color: #0d121c;
+  color: #f6f8fc;
+}
+
+[data-theme="mist"] select,
+[data-theme="light"] select,
+[data-theme="mist"] option,
+[data-theme="light"] option {
+  background-color: #f8fafc;
+  color: #0f1726;
+}
+
+/* Triple System Accessibility Media Queries */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 120ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-pod,
+  .harmonia-pod,
+  .spatial-drawer,
+  .aura-modal,
+  .zen-exit-pill,
+  .aura-toast {
+    background: var(--pod-solid) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  dialog.aura-modal::backdrop {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="obsidian"],
+  [data-theme="dark"] {
+    --pod-border: rgba(255, 255, 255, 0.30);
+  }
+  [data-theme="mist"],
+  [data-theme="light"] {
+    --pod-border: rgba(15, 23, 38, 0.32);
+  }
+}

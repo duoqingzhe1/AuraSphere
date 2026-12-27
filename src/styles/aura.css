@@ -1,0 +1,2520 @@
+/**
+ * AuraSphere · 灵境 2.0 — Spatial Living Canvas, Floating Liquid Glass Pods, Harmonia Pad & Responsive iOS Sheets
+ * Architecture: 79%+ unobstructed 60fps living canvas, concentric pod radii (22 -> 14 -> 10),
+ * Xiaxia spring pill gliders, explicit compositor transitions, and 44px mobile touch ergonomics.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.48;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+}
+
+.tabular-nums,
+time,
+output,
+[data-telemetry] {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+textarea,
+input[type="text"],
+input[type="search"] {
+  user-select: text;
+}
+
+:where(button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Tactile Press Choreography (Excludes Disabled State) */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--dur-press) var(--ease-out-quint),
+    background-color var(--dur-fast) var(--ease-out-quint),
+    border-color var(--dur-fast) var(--ease-out-quint),
+    color var(--dur-fast) var(--ease-out-quint),
+    box-shadow var(--dur-fast) var(--ease-out-quint),
+    opacity var(--dur-fast) var(--ease-out-quint);
+}
+
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active {
+  transform: scale(0.975);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.46;
+}
+
+.svg-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.svg-icon-sm {
+  width: 14px;
+  height: 14px;
+}
+
+/* ==================== 100vw × 100dvh Full-Bleed Living World & Fluid Stardust ==================== */
+#worldCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  display: block;
+  z-index: 0;
+  cursor: crosshair;
+}
+
+#stardustCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  display: block;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.hero-halo {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 480px;
+  height: 480px;
+  transform: translate3d(-50%, -50%, 0);
+  background: var(--hero-halo);
+  pointer-events: none;
+  z-index: 5;
+  transition:
+    top var(--dur-zen) var(--spring-smooth),
+    opacity var(--dur-zen) var(--ease-out-quint),
+    transform var(--dur-zen) var(--spring-smooth);
+}
+
+body[data-harmonia-open="true"] .hero-halo {
+  top: 37.5%;
+}
+
+body[data-has-drawer="true"] .hero-halo {
+  transform: translate3d(calc(-50% - 155px), -50%, 0);
+}
+
+/* Shared Single-Layer Liquid Glass Pod */
+.liquid-pod {
+  background: var(--pod-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--pod-border);
+  box-shadow: var(--pod-shadow);
+}
+
+/* ==================== Top Minimal Floating Pill Bar (#topBar) ==================== */
+#topBar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  transition:
+    transform var(--dur-zen) var(--spring-smooth),
+    opacity var(--dur-zen) var(--ease-out-quint);
+}
+
+.brand-cluster {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 4px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  background: var(--accent-jade-soft);
+  border: 1px solid var(--glider-border);
+  color: var(--accent-jade);
+}
+
+.brand-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.brand-name {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.world-now-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-jade);
+  white-space: nowrap;
+}
+
+.world-now-subtitle {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 212px;
+}
+
+/* 6-World Magnetic Pill Switcher (#worldTabs) */
+.world-tabs-viewport {
+  position: relative;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: var(--radius-pill);
+  background: var(--control-bg);
+  padding: 3px;
+}
+
+.world-tabs-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+#worldTabs {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pill-glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: var(--glider-w, 88px);
+  transform: translate3d(var(--glider-x, 0px), 0, 0);
+  border-radius: var(--radius-pill);
+  background: var(--glider-bg);
+  border: 1px solid var(--glider-border);
+  box-shadow: inset 0 1px 0 0 var(--pod-specular);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform var(--dur-glider) var(--spring-glider),
+    width var(--dur-glider) var(--spring-glider),
+    opacity var(--dur-fast) var(--ease-out-quint);
+  will-change: transform, width;
+}
+
+.world-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.world-tab:hover {
+  color: var(--ink-primary);
+}
+
+.world-tab[aria-selected="true"] {
+  color: var(--ink-primary);
+}
+
+.world-tab[aria-selected="true"] .svg-icon {
+  color: var(--accent-jade);
+}
+
+/* Right Top Utilities */
+.top-utilities {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.util-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.util-btn:hover {
+  background: var(--control-hover);
+}
+
+.kbd-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--card-inner-bg);
+  border: 1px solid var(--pod-border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1.25;
+}
+
+/* ==================== Center-Stage Hero Widget (#flowTimerPod + 24h Circadian Scrubber) ==================== */
+#flowTimerPod {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate3d(-50%, -50%, 0);
+  z-index: 20;
+  width: 312px;
+  padding: 13px 16px;
+  border-radius: var(--radius-pod);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition:
+    top var(--dur-zen) var(--spring-smooth),
+    transform var(--dur-zen) var(--spring-smooth),
+    opacity var(--dur-zen) var(--ease-out-quint);
+}
+
+body[data-harmonia-open="true"] #flowTimerPod {
+  top: 37.5%;
+}
+
+body[data-has-drawer="true"] #flowTimerPod {
+  transform: translate3d(calc(-50% - 155px), -50%, 0);
+}
+
+.hero-editorial {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hero-greeting {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hero-circadian-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.circadian-auto-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.circadian-auto-pill:hover {
+  background: var(--control-hover);
+  color: var(--ink-primary);
+}
+
+.circadian-auto-pill[aria-pressed="true"] {
+  background: var(--glider-bg);
+  border-color: var(--glider-border);
+  color: var(--ink-primary);
+}
+
+.hero-clock {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--accent-jade);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-jade-soft);
+  white-space: nowrap;
+}
+
+/* 24h Circadian Sky Scrubber Strip */
+.circadian-pod-strip {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: var(--radius-card);
+  background: var(--card-inner-bg);
+  border: 1px solid var(--pod-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.circadian-slider {
+  width: 100%;
+  height: 20px;
+}
+
+#circadianSlider::-webkit-slider-runnable-track {
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--circadian-track);
+  border: 1px solid var(--pod-border);
+}
+
+#circadianSlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.2px solid var(--accent-amber);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+  transition: transform var(--dur-press) var(--ease-out-quint);
+}
+
+.circadian-presets-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.circadian-chip {
+  min-height: 26px;
+  padding: 0 6px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.circadian-chip:hover {
+  background: var(--control-hover);
+  color: var(--ink-primary);
+}
+
+.circadian-chip[aria-pressed="true"] {
+  background: var(--glider-bg);
+  border-color: var(--glider-border);
+  color: var(--ink-primary);
+}
+
+/* Rotary Anodized Dial Ring */
+.flow-dial-stage {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.flow-dial-stage:active {
+  cursor: grabbing;
+}
+
+#flowDialCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.flow-dial-center {
+  position: absolute;
+  inset: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.timer-countdown {
+  font-size: 38px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--ink-primary);
+}
+
+.timer-status-caption {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+/* Quick Preset Pills (25m / 45m / 15m) */
+.timer-presets {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.preset-chip {
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.preset-chip:hover {
+  background: var(--control-hover);
+  color: var(--ink-primary);
+}
+
+.preset-chip[aria-pressed="true"] {
+  background: var(--glider-bg);
+  border-color: var(--glider-border);
+  color: var(--ink-primary);
+}
+
+/* Primary Timer Transport Row */
+.timer-actions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-inner);
+  border: 1px solid transparent;
+  background-color: var(--cta-fill);
+  color: var(--cta-ink);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.btn-cta:hover {
+  background-color: var(--cta-hover);
+}
+
+#timerToggleBtn {
+  flex: 1 1 auto;
+}
+
+.btn-icon-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.btn-icon-soft:hover {
+  background: var(--control-hover);
+  color: var(--ink-primary);
+}
+
+.btn-icon-soft[aria-pressed="true"] {
+  color: var(--accent-amber);
+  border-color: var(--accent-amber);
+  background: var(--accent-amber-soft);
+}
+
+.hero-focus-foot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid var(--pod-border);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.hero-focus-foot strong {
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+/* ==================== Floating 8-String Harmonia Spatial Pad (#harmoniaPod) ==================== */
+#harmoniaPod {
+  position: fixed;
+  bottom: 98px;
+  left: 50%;
+  z-index: 32;
+  width: min(556px, calc(100vw - 32px));
+  padding: 10px 14px 12px;
+  border-radius: var(--radius-pod);
+  background: var(--drawer-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-50%, 16px, 0) scale(0.985);
+  transition:
+    opacity var(--dur-enter) var(--ease-out-quint),
+    transform var(--dur-enter) var(--spring-smooth);
+}
+
+#harmoniaPod[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+body[data-has-drawer="true"] #harmoniaPod {
+  transform: translate3d(calc(-50% - 155px), 16px, 0) scale(0.985);
+}
+
+body[data-has-drawer="true"] #harmoniaPod[data-open="true"] {
+  transform: translate3d(calc(-50% - 155px), 0, 0) scale(1);
+}
+
+.harmonia-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.harmonia-title-cluster {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.harmonia-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.harmonia-chord-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-jade-soft);
+  border: 1px solid var(--glider-border);
+  color: var(--accent-jade);
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.harmonia-voices {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--control-bg);
+  flex: 0 0 auto;
+}
+
+.harmonia-voice-pill {
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.harmonia-voice-pill:hover {
+  color: var(--ink-primary);
+}
+
+.harmonia-voice-pill[aria-pressed="true"] {
+  background: var(--glider-bg);
+  border-color: var(--glider-border);
+  color: var(--ink-primary);
+}
+
+.harmonia-strings-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  touch-action: none;
+  user-select: none;
+}
+
+.harmonia-string {
+  position: relative;
+  min-height: 98px;
+  min-width: 0;
+  padding: 8px 4px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--pod-border);
+  background: var(--string-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.harmonia-string:hover {
+  background: var(--string-hover);
+}
+
+.harmonia-string[data-chord-tone="true"] {
+  background: var(--string-chord-bg);
+  border-color: rgba(252, 211, 77, 0.28);
+}
+
+[data-theme="mist"] .harmonia-string[data-chord-tone="true"],
+[data-theme="light"] .harmonia-string[data-chord-tone="true"] {
+  border-color: rgba(133, 66, 11, 0.26);
+}
+
+.harmonia-string[data-active="true"] {
+  border-color: var(--accent-jade);
+  box-shadow: 0 0 18px var(--string-active-glow), inset 0 1px 0 0 var(--pod-specular);
+  transform: translateY(1.2px) scale(0.985);
+}
+
+.harmonia-keycap {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.1;
+  pointer-events: none;
+}
+
+.harmonia-filament-stage {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  margin: 4px 0;
+  pointer-events: none;
+}
+
+.harmonia-filament {
+  width: 2px;
+  height: 100%;
+  min-height: 40px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, transparent 0%, var(--ink-muted) 24%, var(--ink-secondary) 50%, var(--ink-muted) 76%, transparent 100%);
+  opacity: 0.62;
+  transition:
+    background-color var(--dur-pluck) var(--ease-out-quint),
+    opacity var(--dur-pluck) var(--ease-out-quint),
+    box-shadow var(--dur-pluck) var(--ease-out-quint);
+}
+
+.harmonia-string[data-chord-tone="true"] .harmonia-filament {
+  background: linear-gradient(180deg, transparent 0%, var(--accent-amber) 24%, var(--ink-primary) 50%, var(--accent-amber) 76%, transparent 100%);
+  opacity: 0.85;
+}
+
+.harmonia-chord-gem {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-amber);
+  box-shadow: 0 0 8px var(--accent-amber);
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--dur-fast) var(--ease-out-quint),
+    transform var(--dur-fast) var(--ease-out-quint);
+}
+
+.harmonia-string[data-chord-tone="true"] .harmonia-chord-gem {
+  opacity: 0.95;
+  transform: scale(1);
+}
+
+.harmonia-pluck-halo {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent-jade);
+  opacity: 0;
+  transform: scale(0.35);
+  pointer-events: none;
+}
+
+.harmonia-string[data-active="true"] .harmonia-filament {
+  opacity: 1;
+  background: var(--accent-jade);
+  box-shadow: 0 0 10px var(--accent-jade);
+  animation: harmonia-vibrate 360ms var(--ease-out-quint);
+}
+
+.harmonia-string[data-active="true"] .harmonia-pluck-halo {
+  animation: harmonia-ripple-bloom 480ms var(--ease-out-quint) forwards;
+}
+
+@keyframes harmonia-vibrate {
+  0% { transform: translateX(0); }
+  20% { transform: translateX(-2.2px); }
+  45% { transform: translateX(2.0px); }
+  70% { transform: translateX(-1.1px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes harmonia-ripple-bloom {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+.harmonia-note {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.1;
+  pointer-events: none;
+}
+
+/* ==================== Bottom Floating Apple-Style Spatial Dock (#spatialDock) ==================== */
+#spatialDock {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  padding: 7px 10px;
+  border-radius: var(--radius-pill);
+  transition:
+    transform var(--dur-zen) var(--spring-smooth),
+    opacity var(--dur-zen) var(--ease-out-quint);
+}
+
+.dock-transport {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#masterPlayBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background-color: var(--cta-fill);
+  color: var(--cta-ink);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+#masterPlayBtn:hover {
+  background-color: var(--cta-hover);
+}
+
+#dockWaveCanvas {
+  width: 26px;
+  height: 16px;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.dock-volume-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--control-bg);
+  border: 1px solid var(--pod-border);
+}
+
+.mute-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+}
+
+.mute-btn:hover {
+  color: var(--ink-primary);
+  background: var(--control-hover);
+}
+
+/* Precision Range Sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--track-bg);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--thumb-bg);
+  border: 2px solid var(--accent-jade);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transition: transform var(--dur-press) var(--ease-out-quint);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.14);
+}
+
+#masterVolumeSlider {
+  width: 70px;
+  height: 28px;
+}
+
+.vol-readout {
+  min-width: 32px;
+  text-align: right;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.dock-sleep-pill,
+.dock-mood-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dock-sleep-pill:hover,
+.dock-mood-pill:hover {
+  background: var(--control-hover);
+}
+
+.dock-sleep-pill .svg-icon {
+  color: var(--accent-sky);
+}
+
+.dock-sleep-pill[aria-pressed="true"] {
+  background: var(--accent-amber-soft);
+  border-color: var(--accent-amber);
+  color: var(--ink-primary);
+}
+
+.dock-sleep-pill[aria-pressed="true"] .svg-icon {
+  color: var(--accent-amber);
+}
+
+.dock-mood-pill .svg-icon {
+  color: var(--accent-amber);
+}
+
+.dock-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--pod-border);
+  flex: 0 0 auto;
+}
+
+/* Independent Harmonia Instrument Pill & 4 Exclusive Drawer Toggles */
+.dock-right-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dock-harmonia-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.dock-harmonia-pill:hover {
+  background: var(--control-hover);
+}
+
+.dock-harmonia-pill .svg-icon {
+  color: var(--accent-amber);
+}
+
+.dock-harmonia-pill[aria-expanded="true"] {
+  background: var(--accent-amber-soft);
+  border-color: var(--accent-amber);
+  box-shadow: inset 0 1px 0 0 var(--pod-specular);
+  color: var(--ink-primary);
+}
+
+.dock-drawers {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--control-bg);
+}
+
+#dockTabsGlider {
+  opacity: 0;
+}
+
+.dock-drawers[data-has-active="true"] #dockTabsGlider {
+  opacity: 1;
+}
+
+.dock-tab-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dock-tab-btn:hover {
+  color: var(--ink-primary);
+}
+
+.dock-tab-btn[aria-expanded="true"] {
+  color: var(--ink-primary);
+}
+
+.dock-tab-btn[aria-expanded="true"] .svg-icon {
+  color: var(--accent-jade);
+}
+
+/* ==================== Exponential Sleep Fade-Out Veil & Gentle Wake Pill ==================== */
+body[data-sleep-active="true"]:not([data-zen="true"]) #topBar,
+body[data-sleep-active="true"]:not([data-zen="true"]) #flowTimerPod,
+body[data-sleep-active="true"]:not([data-zen="true"]) #harmoniaPod[data-open="true"],
+body[data-sleep-active="true"]:not([data-zen="true"]) .spatial-drawer[data-open="true"] {
+  opacity: var(--sleep-pod-opacity, 1);
+}
+
+.sleep-dimmer-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: #02040a;
+  opacity: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  transition: opacity 220ms var(--ease-out-quint);
+}
+
+.sleep-dimmer-veil[data-completed="true"] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.sleep-wake-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 18, 30, 0.72);
+  color: rgba(226, 232, 240, 0.82);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+}
+
+.sleep-wake-pill:hover {
+  border-color: rgba(78, 234, 208, 0.45);
+  color: #f6f8fc;
+}
+
+/* ==================== Floating Exclusive Spatial Drawers ==================== */
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 34;
+  background: rgba(3, 6, 12, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  display: none;
+  transition: opacity var(--dur-fast) var(--ease-out-quint);
+}
+
+.spatial-drawer {
+  position: fixed;
+  top: 76px;
+  right: 22px;
+  z-index: 36;
+  width: 424px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 160px);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border-radius: var(--radius-pod);
+  background: var(--drawer-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--pod-border);
+  box-shadow: var(--pod-shadow);
+  overscroll-behavior: contain;
+  opacity: 0;
+  transform: translate3d(16px, 0, 0) scale(0.985);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-enter) var(--ease-out-quint),
+    transform var(--dur-enter) var(--spring-smooth);
+}
+
+.spatial-drawer[data-open="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+
+.sheet-grabber {
+  display: none;
+  width: 38px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--pod-border);
+  margin: 0 auto 8px;
+  flex: 0 0 auto;
+}
+
+.drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--pod-border);
+  flex: 0 0 auto;
+}
+
+.drawer-titles {
+  min-width: 0;
+}
+
+.drawer-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary);
+}
+
+.drawer-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.drawer-close-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-secondary);
+  flex: 0 0 auto;
+}
+
+.drawer-close-btn:hover {
+  background: var(--control-hover);
+  color: var(--ink-primary);
+}
+
+.drawer-body {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+.drawer-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.drawer-body::-webkit-scrollbar-thumb {
+  background: var(--pod-border);
+  border-radius: var(--radius-pill);
+}
+
+/* Concentric Inner Cards (14px radius, NO nested backdrop-filter) */
+.inner-card {
+  padding: 8px 11px;
+  border-radius: var(--radius-card);
+  background: var(--card-inner-bg);
+  border: 1px solid var(--pod-border);
+}
+
+.section-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.section-label {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--ink-primary);
+}
+
+.section-hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+/* Drawer 1: 360° Spatial Radar & 6 Channel Faders */
+.radar-stage-card {
+  padding: 8px;
+}
+
+#spatialRadarCanvas {
+  width: 100%;
+  height: 158px;
+  display: block;
+  border-radius: var(--radius-inner);
+  touch-action: none;
+  cursor: grab;
+}
+
+#spatialRadarCanvas:active {
+  cursor: grabbing;
+}
+
+.channel-faders-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fader-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 9px;
+  border-radius: var(--radius-card);
+  background: var(--card-inner-bg);
+  border: 1px solid var(--pod-border);
+}
+
+.fader-tile[data-active="true"] {
+  border-color: var(--glider-border);
+}
+
+.fader-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fader-name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.fader-name-btn .svg-icon {
+  color: var(--accent-jade);
+}
+
+.fader-val {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.fader-slider {
+  width: 100%;
+  height: 22px;
+}
+
+/* Pill Option Grids (Piano Mood / Binaural / Breath / Sleep / Capsule Mood) */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.binaural-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.sleep-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.choice-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.choice-pill:hover {
+  background: var(--control-hover);
+  color: var(--ink-primary);
+}
+
+.choice-pill[aria-pressed="true"],
+.choice-pill[aria-checked="true"] {
+  background: var(--glider-bg);
+  border-color: var(--glider-border);
+  color: var(--ink-primary);
+}
+
+.inline-slider-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-slider-row label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.inline-slider-row input[type="range"] {
+  flex: 1 1 auto;
+  height: 24px;
+}
+
+.save-mix-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+}
+
+.text-input::placeholder,
+.capsule-textarea::placeholder {
+  color: var(--ink-muted);
+}
+
+/* Drawer 2: 8-Petal Iridescent Mindfulness Breathing & Sleep Fade-Out Ritual */
+.breath-stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.breath-canvas-wrap {
+  position: relative;
+  width: 196px;
+  height: 196px;
+  display: grid;
+  place-items: center;
+}
+
+#breathCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.breath-readout-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  border-radius: var(--radius-inner);
+  background: var(--control-bg);
+  border: 1px solid var(--pod-border);
+}
+
+.breath-phase-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.breath-sec-left {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--accent-jade);
+}
+
+.breath-cycle-chip {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.breath-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.breath-actions-row #breathToggleBtn {
+  flex: 1 1 auto;
+}
+
+/* Drawer 3: Thought Capsules & Sonic Postcard Trigger */
+.capsule-textarea {
+  width: 100%;
+  min-height: 64px;
+  max-height: 120px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.capsule-compose-actions {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.capsule-compose-actions .btn-cta {
+  flex: 1 1 auto;
+}
+
+.capsule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.capsule-card {
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--card-inner-bg);
+  border: 1px solid var(--pod-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.capsule-card[data-pinned="true"] {
+  border-color: var(--glider-border);
+}
+
+.capsule-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.capsule-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--control-bg);
+  border: 1px solid var(--pod-border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.mini-badge-jade {
+  background: var(--accent-jade-soft);
+  border-color: var(--glider-border);
+  color: var(--accent-jade);
+}
+
+.capsule-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.capsule-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.capsule-time {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.capsule-card-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--pod-border);
+  background: var(--control-bg);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.mini-act-btn:hover {
+  background: var(--control-hover);
+  color: var(--ink-primary);
+}
+
+.mini-act-btn[aria-pressed="true"] {
+  color: var(--accent-amber);
+  border-color: var(--accent-amber);
+}
+
+/* Drawer 4: Apple Fitness Daily Focus Rings & Saved Mixes */
+.fitness-rings-layout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#statsRingsCanvas {
+  width: 112px;
+  height: 112px;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.fitness-metrics-col {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.metric-row-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.metric-row-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.metric-row-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.saved-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-inner);
+  background: var(--control-bg);
+  border: 1px solid var(--pod-border);
+}
+
+.saved-row-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.saved-row-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-row-sub {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.saved-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+/* ==================== ⌘K Spotlight Modal & Sonic Postcard Modal ==================== */
+dialog.aura-modal {
+  padding: 0;
+  border: 1px solid var(--pod-border);
+  border-radius: var(--radius-pod);
+  background: var(--modal-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--pod-shadow);
+  color: var(--ink-primary);
+  overscroll-behavior: contain;
+}
+
+dialog.aura-modal::backdrop {
+  background: var(--modal-backdrop);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+body:has(dialog[open]) #flowTimerPod,
+body:has(dialog[open]) #harmoniaPod {
+  opacity: 0.14;
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+dialog.aura-modal[open] {
+  animation: modal-pop-in var(--dur-enter) var(--ease-out-quint) both;
+}
+
+@keyframes modal-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+#cmdModal {
+  margin: 12dvh auto auto;
+  width: min(560px, 92vw);
+}
+
+.cmd-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--pod-border);
+}
+
+.cmd-search-bar .svg-icon {
+  color: var(--accent-jade);
+}
+
+#cmdInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+#cmdInput:focus-visible {
+  outline: none;
+}
+
+#cmdInput::-webkit-search-cancel-button,
+#cmdInput::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.cmd-results {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overscroll-behavior: contain;
+}
+
+.cmd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--radius-inner);
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  color: var(--ink-secondary);
+}
+
+.cmd-item:hover,
+.cmd-item[aria-selected="true"] {
+  background: var(--glider-bg);
+  border-color: var(--glider-border);
+  color: var(--ink-primary);
+}
+
+.cmd-item-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.cmd-item-left .svg-icon {
+  color: var(--accent-jade);
+}
+
+.cmd-item-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-item-cat {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--control-bg);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* Sonic Postcard Preview & Export Modal (#postcardModal) */
+#postcardModal {
+  margin: auto;
+  width: min(720px, 94vw);
+  max-height: 92dvh;
+}
+
+.postcard-modal-inner {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+
+.postcard-preview-frame {
+  width: 100%;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  border: 1px solid var(--pod-border);
+  background: var(--card-inner-bg);
+  display: grid;
+  place-items: center;
+}
+
+#postcardPreviewImg {
+  width: 100%;
+  height: auto;
+  max-height: 52dvh;
+  object-fit: contain;
+  display: block;
+}
+
+.postcard-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.postcard-controls-row .text-input {
+  flex: 1 1 240px;
+}
+
+/* ==================== Zero-Chrome Zen Cinema Mode (Z Key) ==================== */
+.zen-exit-pill {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 48;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--pod-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--pod-border);
+  box-shadow: var(--pod-shadow);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-zen) var(--ease-out-quint),
+    transform var(--dur-zen) var(--spring-smooth);
+}
+
+body[data-zen="true"] #topBar {
+  opacity: 0;
+  transform: translate3d(-50%, -24px, 0);
+  pointer-events: none;
+}
+
+body[data-zen="true"] #spatialDock {
+  opacity: 0;
+  transform: translate3d(-50%, 28px, 0);
+  pointer-events: none;
+}
+
+body[data-zen="true"] #flowTimerPod,
+body[data-zen="true"] .hero-halo {
+  opacity: 0;
+  transform: translate3d(-50%, -48%, 0) scale(0.96);
+  pointer-events: none;
+}
+
+body[data-zen="true"] #harmoniaPod,
+body[data-zen="true"] .spatial-drawer {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body[data-zen="true"] .zen-exit-pill {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+
+/* Subtle Status Toast */
+.aura-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translate3d(-50%, -8px, 0);
+  z-index: 60;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--pod-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glider-border);
+  box-shadow: var(--pod-shadow);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  transition:
+    opacity var(--dur-fast) var(--ease-out-quint),
+    transform var(--dur-fast) var(--ease-out-quint);
+}
+
+.aura-toast[data-show="true"] {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+
+/* ==================== Responsive Breakpoints ==================== */
+@media (max-width: 1320px) {
+  .world-now-subtitle,
+  #topBar .kbd-pill {
+    display: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  body[data-has-drawer="true"] #flowTimerPod,
+  body[data-has-drawer="true"] .hero-halo {
+    transform: translate3d(-50%, -50%, 0);
+  }
+
+  body[data-has-drawer="true"] #harmoniaPod[data-open="true"] {
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+/* Mobile 390×844 Apple iOS Spatial & Bottom-Sheet Ergonomics (>= 44×44px targets, 0px overflow) */
+@media (max-width: 768px) {
+  #topBar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    transform: translate3d(0, 0, 0);
+    width: auto;
+    max-width: none;
+    border-radius: 20px;
+    padding: 8px 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  body[data-zen="true"] #topBar {
+    transform: translate3d(0, -24px, 0);
+  }
+
+  .brand-cluster {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    padding-left: 2px;
+  }
+
+  .brand-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .brand-name {
+    font-size: 13px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .brand-cn-suffix {
+    display: none;
+  }
+
+  .world-now-title {
+    font-size: 11.5px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .world-now-subtitle {
+    display: none;
+  }
+
+  .top-utilities {
+    order: 2;
+    gap: 8px;
+  }
+
+  .util-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+  }
+
+  .util-label,
+  #topBar .kbd-pill {
+    display: none;
+  }
+
+  .world-tabs-viewport {
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
+    padding: 3px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%);
+  }
+
+  #worldTabs {
+    gap: 8px;
+  }
+
+  .world-tab {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 13px;
+  }
+
+  #flowTimerPod {
+    top: 50%;
+    width: min(328px, calc(100vw - 20px));
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  /* Fade out center timer pod when Harmonia pad is open on mobile to reveal open sky blooms */
+  body[data-harmonia-open="true"] #flowTimerPod,
+  body[data-harmonia-open="true"] .hero-halo {
+    top: 50%;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(-50%, -52%, 0) scale(0.96);
+  }
+
+  .circadian-auto-pill {
+    min-height: 44px;
+    min-width: 48px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+
+  .circadian-pod-strip {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .circadian-slider {
+    height: 30px;
+  }
+
+  .circadian-presets-row {
+    gap: 6px;
+  }
+
+  .circadian-chip {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: 12px;
+  }
+
+  .flow-dial-stage {
+    width: 152px;
+    height: 152px;
+  }
+
+  .flow-dial-center {
+    inset: 22px;
+  }
+
+  .timer-countdown {
+    font-size: 32px;
+  }
+
+  .timer-presets {
+    gap: 6px;
+  }
+
+  .preset-chip {
+    min-height: 44px;
+  }
+
+  .timer-actions {
+    gap: 8px;
+  }
+
+  .btn-cta,
+  .btn-icon-soft {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Mobile Harmonia Touch Pad above Spatial Dock (>= 45px string width, >= 88px string height) */
+  #harmoniaPod {
+    left: 3px;
+    right: 3px;
+    bottom: 146px;
+    width: auto;
+    max-width: none;
+    border-radius: 22px;
+    padding: 10px 3px 11px;
+    gap: 8px;
+    z-index: 42;
+    transform: translate3d(0, 18px, 0);
+  }
+
+  #harmoniaPod[data-open="true"],
+  body[data-has-drawer="true"] #harmoniaPod[data-open="true"] {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .harmonia-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 6px;
+  }
+
+  .harmonia-title-cluster {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  #closeHarmoniaBtn {
+    order: 2;
+    width: 44px;
+    height: 44px;
+  }
+
+  .harmonia-voices {
+    order: 3;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 3px;
+  }
+
+  .harmonia-voice-pill {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: 12px;
+  }
+
+  .harmonia-strings-grid {
+    gap: 2px;
+  }
+
+  .harmonia-string {
+    min-height: 88px;
+    min-width: 44px;
+    padding: 7px 1px;
+  }
+
+  #spatialDock {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    transform: translate3d(0, 0, 0);
+    width: auto;
+    max-width: none;
+    border-radius: 20px;
+    padding: 8px 8px;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  body[data-zen="true"] #spatialDock {
+    transform: translate3d(0, 28px, 0);
+  }
+
+  .dock-transport {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  #masterPlayBtn {
+    flex: 0 0 auto;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 10px;
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  #dockWaveCanvas {
+    display: none;
+  }
+
+  .dock-volume-pill {
+    min-height: 44px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 6px 0 2px;
+    justify-content: space-between;
+  }
+
+  .mute-btn {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+  }
+
+  #masterVolumeSlider {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 34px;
+    height: 44px;
+  }
+
+  .vol-readout {
+    display: none;
+  }
+
+  .dock-sleep-pill,
+  .dock-mood-pill {
+    flex: 0 0 auto;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+
+  .dock-divider {
+    display: none;
+  }
+
+  .dock-right-cluster {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dock-harmonia-pill {
+    min-height: 44px;
+    min-width: 62px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 11.5px;
+    flex: 0 0 auto;
+  }
+
+  .dock-drawers {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+  }
+
+  .dock-tab-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+
+  .dock-label-full {
+    display: none;
+  }
+
+  /* iOS Bottom Sheet Drawers */
+  .drawer-scrim {
+    display: block;
+  }
+
+  .drawer-scrim[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .spatial-drawer {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-width: none;
+    max-height: 74dvh;
+    border-radius: 22px;
+    padding: 10px 14px 14px;
+    z-index: 50;
+    transform: translate3d(0, 24px, 0);
+  }
+
+  .spatial-drawer[data-open="true"] {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .sheet-grabber {
+    display: block;
+  }
+
+  .drawer-close-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .channel-faders-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .fader-name-btn {
+    min-height: 44px;
+  }
+
+  .fader-slider {
+    height: 44px;
+  }
+
+  .chip-row {
+    gap: 8px;
+  }
+
+  .binaural-grid,
+  .sleep-preset-grid {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .choice-pill,
+  .text-input,
+  .mini-act-btn,
+  .cmd-item {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .capsule-card-btns,
+  .saved-row-actions,
+  .breath-actions-row,
+  .capsule-compose-actions,
+  .save-mix-row,
+  .postcard-controls-row {
+    gap: 8px;
+  }
+
+  .zen-exit-pill {
+    min-height: 44px;
+    right: 12px;
+    bottom: 12px;
+  }
+}
