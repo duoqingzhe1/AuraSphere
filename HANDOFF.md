@@ -1,21 +1,12 @@
-# AuraSphere · 灵境 2.0 工程交接与后续演进手册（HANDOFF）
+# AuraSphere · 灵境 2.1 工程交接
 
-> 本手册面向接手维护、二次开发或迭代 `v2.1 / v3.0` 的工程师与协作代理，完整记录当前已验证基线、模块边界契约、必须死守的性能与美学红线、测试验收流程及下一阶段演进路线。
+## 1. 版本与验收范围
 
----
-
-## 1. 当前版本基线与已验证指标（`v2.0.0`）
-
-| 维度 | 当前基线状态 | 验证命令 / 证据来源 |
-| :--- | :--- | :--- |
-| **应用版本** | `2.0.0`（`package.json` + 单文件构建 `dist/index.html`，约 `325 KB`） | `npm run build` |
-| **单元测试** | **20 / 20 全部通过**（`aura-core.test.mjs` 10 项 + `aura-worlds.test.mjs` 10 项） | `npm test` |
-| **离线安全策略** | `CSP: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:;`；`0` 外链请求 | `tools/build.mjs` + `qc/aurasphere-e2e.cjs` |
-| **三视口双主题 E2E** | `1440×900 @2x`、`1920×1080 @2x`、`390×844 @2x` × 双光学主题全绿；冷启动 `~1.5 s`；常态无遮挡画幅 `80.3%`；`errors = 0` | `npm run check:e2e` |
-| **光学对比度基线** | 曜石暗夜主文字 `18.26:1` / 晨雾凝脂主文字 `17.00:1`（全项 WCAG AAA）；双主题主按钮 `5.43:1` | `src/styles/tokens.css` + `qc/aurasphere-e2e.cjs` |
-| **CI 与在线预览** | GitHub Actions 自动执行单测、单文件构建、红线校验并部署至 GitHub Pages | `.github/workflows/ci-and-pages.yml` |
-
----
+- `2.1.0` 的入口是 `src/index.html` 和 `src/ui/app.mjs`。发布文件为 `dist/index.html`，以 `package.json` 的 `homepage` 为分享基址。分支部署时请先核对这个地址。
+- 29 项单测覆盖音频、渲染、配方、标签布局和本地记录。用支持 WebGL2 的浏览器直接打开本地文件验证，三视口为 1440×900、1920×1080、390×844。两种主题都以 2× 像素密度检查，另外检查 1280×720、1024×768 与 800×700 同时展开琴垫和抽屉的布局。
+- 验收参考值为 1440×900 默认状态下约 79.5% 风景无遮挡，标题及计时对比度目标 ≥7∶1，主要按钮 ≥4.5∶1。对比度以明暗背景与 CSS 色值估算，未覆盖每个光效像素或各平台辅助技术。
+- E2E 分开计量首个 WebGL2 程序编译链接（<1000 ms）和页面导航到接口就绪（<4500 ms）。两者受图形驱动和机器负载影响。Canvas 2D 降级可以使用，但无法代替 WebGL2 验收。
+- Pages 工作流自动执行单测、打包、公开文件检查和产物一致性校验。图形、声音与交互验收在推送前本地执行。
 
 ## 2. 模块架构与核心契约（改代码前必读）
 
@@ -33,48 +24,53 @@
 - **`breathing-geometry.mjs` & `postcard-renderer.mjs`**：八瓣虹彩 $C^1$ 连续呼吸花朵与 `1600×1000` 声音明信片 2.0 离屏合成器（叠加 `worldCanvas` + `stardustCanvas` + 昼夜天光印记 + 6 轨混音星群）。
 
 ### 2.3 界面编排与 E2E 调试契约（`src/ui/` & `src/styles/`）
-- **`app.mjs`**：单一 60 FPS `requestAnimationFrame` 主循环协调音频 FFT、WebGL2 世界、星尘层、旋钮环、微波形与助眠状态，并在 `window.__AURASPHERE__` 暴露全量确定性查询与控制接口（`getState`、`setWorld`、`setTheme`、`openDrawer`、`setZen`、`openSpotlight`、`setHarmoniaOpen`、`playHarmonia`、`setHarmoniaVoice`、`setCircadianMinutes`、`setCircadianPreset`、`setCircadianAuto`、`setSleepRitual`、`advanceSleepForTest`、`wakeFromSleep`、`traceStardust`、`generatePostcard` 等）。修改 UI 结构时务必保持此契约向后兼容，确保 `qc/aurasphere-e2e.cjs` 稳定运行。
+- **`app.mjs`**：通过 `requestAnimationFrame` 主循环协调音频 FFT、WebGL2 世界、星尘层、旋钮环、微波形与助眠状态，并在 `window.__AURASPHERE__` 暴露全量确定性查询与控制接口（`getState`、`setWorld`、`setTheme`、`openDrawer`、`setZen`、`openSpotlight`、`setHarmoniaOpen`、`playHarmonia`、`setHarmoniaVoice`、`setCircadianMinutes`、`setCircadianPreset`、`setCircadianAuto`、`setSleepRitual`、`advanceSleepForTest`、`wakeFromSleep`、`traceStardust`、`generatePostcard` 等）。修改 UI 结构时务必保持此契约向后兼容，确保 `qc/aurasphere-e2e.cjs` 稳定运行。
 - **`harmonia-pad.mjs`**：管理 8 弦液态玻璃琴垫的 `pointerdown` 发声、`pointermove` 横向跨弦滑奏与全局 `A–K` / `P` 键盘事件（严格过滤输入框、模态框打开态、修饰键与 `e.repeat`）。
-- **`spatial-radar-dial.mjs`**：60 刻度阳极氧化计时旋钮（支持方向键无障碍调节）、360° 混音星图（四象限初始分布 + 12 轮标签与异源圆点双向净空排斥）与底坞 5 柱微波形。
+- **`spatial-radar-dial.mjs`**：60 刻度阳极氧化计时旋钮（支持方向键无障碍调节）、360° 混音星图（按距离选取避开声源与相邻标签的空位）与底坞 5 柱微波形。
 - **`ritual-drawers.mjs` & `spotlight-zen.mjs`**：右侧四大抽屉单开互斥、呼吸助眠面板、本机灵感胶囊持久化、声音明信片模态框、`⌘K` 全局指令与 `Z` 键沉浸模式。
 
 ---
 
-## 3. 必须死守的工程与审美红线（历史踩坑避雷指南）
+### 2.4 分享、持久化与窗口行为
+
+- `mix-recipe.mjs` 定义 v1 格式。`#mix=1.` 后接 72 位 Base64url，解码后为 54 字节。枚举顺序与轨道顺序已固定，数值使用大端无符号 16 位整数，天光精确到分钟，音量与位置精确到小数点后四位。更改格式应增加版本号并保留旧解码器。
+- `recipe-dialog.mjs` 处理剪贴板写入、选中回退、手动粘贴和地址片段变化。先完成长度、版本、枚举、数值范围检查，再整体应用。禁止序列化整份状态或把本机路径拼入链接。不要在收到配方时启动播放。打开网页需要下载 HTML，配方无后台存储，离线使用可直接粘贴配方码。
+- `focus-history.mjs` 按本地日历归集，最多保留最近 12 项明细，日合计另存。2.0 演示行不计入统计，能识别日期的旧记录按完成日恢复。更早的已淘汰条目无法推算。计时使用实际时间差，后台页面如被浏览器冻结，恢复运行后再更新，不保证后台准点发声。
+- `surfaces.mjs` 管理玻璃高光、抽屉手势及不可见窗口的 `inert` 状态。检查弹窗 → 抽屉 → 琴垫逐层退出，尤其是焦点归还。手机抽屉标题可以下拉，正文滚动和推子分别处理。明信片画框保留 2.0 版式标识，应用版本从构建元数据读取。
+- `SpatialAudioEngine.getState().channels` 是按声轨名索引的对象，星图使用这一份。公开调试接口 `window.__AURASPHERE__.getState().channels` 继续返回数组。颂钵与琴垫可以独立使用主总线，不会打开背景声，仍受总音量和助眠倍率控制。
+
+## 3. 工程与视觉约束
 
 1. **严禁合并 6 个 WebGL2 场景为单一巨型片元着色器**
-   - Windows 浏览器底层 ANGLE D3D11（`D3DCompiler_47`）会将大一统 `main()` 内的多场景分支与循环全量内联展开，导致冷启动 `linkProgram` 阻塞超 30 秒。必须保持「单场景独立 `WebGLProgram` 按需惰性编译 + 硬件 Alpha 混合转场」架构，且单个着色器新增绽放循环不得嵌套分形噪声调用（当前首屏编译 `< 500 ms`）。
+   - Windows 浏览器底层 ANGLE D3D11（`D3DCompiler_47`）会将大一统 `main()` 内的多场景分支与循环全量内联展开，导致冷启动 `linkProgram` 阻塞超 30 秒。必须保持「单场景独立 `WebGLProgram` 按需惰性编译 + 硬件 Alpha 混合转场」架构，且单个着色器新增绽放循环不得嵌套分形噪声调用。
 2. **水面与天空空间透视一致 + 切换世界清空瞬态缓冲**
    - `京都夜雨` 等带地平线透视的场景中，水面涟漪必须锚定在 `uv.y < horizon` 平面并施加俯视椭圆透视压缩，不得在夜空绘制屏幕空间正圆；`LivingWorldRenderer.setWorld()` 切换目标世界时务必清空 `blooms` 缓冲防止跨场景光影残留。
 3. **星尘粒子必须使用径向高斯柔光精灵而非硬边实心圆**
    - 在透明画布上用半透明实心 `ctx.arc` 叠加会在亮色极光或水面上形成暗灰硬边伪影；新增任何星尘或光效粒子一律沿用边缘 `alpha = 0` 的径向高斯离屏精灵并采用 `lighter` 光学加色混合。
 4. **弹簧滑块（`.pill-glider`）与主题切换零残影守卫**
-   - `immediate` 切景时同步临时置 `glider.style.transition = 'none'` 并强制回流刷帧；切主题时通过 `html.theme-switching` 冻结过渡一帧；全仓 CSS 严禁写入 `transition: all`。
+   - `immediate` 切景时同步临时置 `glider.style.transition = 'none'` 并强制回流刷帧；切主题时通过 `html.theme-switching` 冻结过渡一帧；CSS 需列明参与过渡的属性。
 5. **空间留白、触控热区与纯离线契约**
    - 桌面常态悬浮舱占比严控 `<= 22%`（`>= 78%` 无遮挡动态风景）；移动端 `390×844` 所有主控按钮与 8 根触控琴弦必须满足 `>= 44×44 px` 且整页横向溢出 `0 px`；全仓保持严格 `LF` 行尾、0 Emoji 图标、0 外部网络资源与 0 构建冗余依赖。
 
 ---
 
-## 4. 变更验收标准流程
+## 4. 变更验收
 
-每次修改代码后，按以下顺序完成验收再提交：
+在 Git 工作区使用 Node.js 22。可用 `PLAYWRIGHT_PATH` 和 `EDGE_PATH` 配置已安装的 Playwright 与浏览器，`AURASPHERE_SHOT_DIR` 可指定新的截图目录。
 
 ```bash
-# 1. 跑全量核心与视觉几何单测（须 20/20 全绿）
+npm install --no-audit --no-fund --package-lock=false
 npm test
-
-# 2. 重新打包单文件纯离线 HTML（校验 0 外部链接与纯 LF）
 npm run build
-
-# 3. 跑三视口双主题 2× Retina 无头浏览器 E2E（验证 24 项门禁与 12 张高清截图）
+npm run check:public
 npm run check:e2e
+git diff --check
 ```
 
----
+`qc/verify-public.cjs` 查验跟踪文件、未忽略的新文件及产物，包括 LF、私人路径、凭据格式、PNG 文本元数据、离线策略与外链资源。提交前再人工检查文件清单、截图内容与 Git 作者信息。保留 `default-src 'none'`、`connect-src 'none'`，脚本与样式内联，图片和媒体使用 data 或 blob。浏览器验收需 0 个外部请求、0 个页面错误、19 张截图。截图和本机运行日志不要直接提交，公开展示图由人工从全新浏览器环境挑选。
 
-## 5. 下一阶段演进路线建议（`v2.1 / v3.0` 候选方向）
+## 5. 后续候选方向
 
 1. **WebMIDI 外接电钢与 MIDI 控制器支持**：通过浏览器原生 `navigator.requestMIDIAccess()` 将实体 MIDI 键盘接入 `SpatialAudioEngine` 与六世界 `BloomRingBuffer`，实现真实力度曲线演奏与空间光影联动。
 2. **灵境琴垫自定义调式扩展与录制循环乐句（Ambient Looper）**：在 `harmonia-instrument.mjs` 中新增日本平调子（Hirajoshi）、多利亚（Dorian）等调式与 4–8 小节轻柔空间循环叠录，适合长时间冥想伴奏。
-3. **URL Hash 无服务器混音配方分享**：将 `serializeCustomMix()` 压缩编码进 URL `#mix=...` 片段，无需任何后端服务器即可将个人定制的「世界 + 360° 混音星图 + 昼夜时刻」通过一条链接分享给朋友。
-4. **PWA 离线安装与原生桌面端封装**：为 GitHub Pages 部署补充轻量 Service Worker 与 Web App Manifest，或基于 Tauri 将 `dist/index.html` 封装为带全局快捷键与系统托盘控制的轻量桌面端应用。
+3. **PWA 离线安装与原生桌面端封装**：为 GitHub Pages 部署补充轻量 Service Worker 与 Web App Manifest，或基于 Tauri 将 `dist/index.html` 封装为带全局快捷键与系统托盘控制的轻量桌面端应用。

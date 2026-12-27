@@ -1,7 +1,7 @@
 /**
- * AuraSphere · 灵境 2.0 — Apple visionOS Liquid Glass & Xiaxia Motion Optical Tokens
+ * AuraSphere · 灵境 2.1 — Apple visionOS Liquid Glass & Xiaxia Motion Optical Tokens
  * Dual Optical Themes: 曜石暗夜 (obsidian, default) ⇄ 晨雾凝脂 (mist)
- * Verified WCAG 2.2 AAA (>= 7:1 primary) & AA+ (>= 4.5:1 secondary/CTA) across 24h circadian worlds.
+ * Contrast targets over light and dark scenes: 7:1 for titles and timer, 4.5:1 for the main action.
  */
 
 :root,
@@ -11,7 +11,7 @@
 
   /* 100% Local Native System Font Stack — Zero External Font Requests */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
-    "Segoe UI Variable Display", "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
+    "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", monospace;
 
   /* Concentric Spatial Pod Radii: R_inner = R_outer - Padding */
@@ -31,9 +31,15 @@
   /* Luminance-Shielded Liquid Glass Surfaces */
   --bg-canvas: #060911;
   --glass-blur: blur(28px) saturate(175%);
-  --pod-bg: rgba(10, 14, 22, 0.84);
-  --drawer-bg: rgba(11, 15, 24, 0.90);
-  --modal-bg: rgba(11, 15, 24, 0.95);
+  --pod-bg: rgba(10, 18, 32, 0.75);
+  --rail-bg: rgba(10, 19, 35, 0.74);
+  --clock-bg: rgba(0, 38, 44, 0.68);
+  --shine: rgba(220, 247, 255, 0.09);
+  --facet: rgba(196, 221, 246, 0.08);
+  --rim: rgba(232, 252, 255, 0.46);
+  --inset: rgba(4, 12, 24, 0.19);
+  --drawer-bg: rgba(10, 19, 34, 0.79);
+  --modal-bg: rgba(11, 18, 32, 0.82);
   --pod-solid: #0d121c;
   --card-inner-bg: rgba(255, 255, 255, 0.055);
   --card-inner-hover: rgba(255, 255, 255, 0.085);
@@ -47,7 +53,7 @@
   --glider-border: rgba(78, 234, 208, 0.48);
   --pod-border: rgba(255, 255, 255, 0.11);
   --pod-specular: rgba(255, 255, 255, 0.15);
-  --pod-shadow: 0 22px 60px rgba(0, 0, 0, 0.56), inset 0 1px 0 0 var(--pod-specular);
+  --pod-shadow: 0 14px 42px rgba(0, 5, 16, 0.28), 0 3px 8px rgba(0, 6, 19, 0.12), inset 0 -1px 1px rgba(205, 228, 255, 0.08), inset 0 1px 0 0 var(--pod-specular);
   --modal-backdrop: rgba(4, 7, 14, 0.48);
   --hero-halo: radial-gradient(circle, rgba(6, 9, 16, 0.44) 0%, rgba(6, 9, 16, 0.14) 48%, transparent 74%);
 
@@ -60,7 +66,7 @@
   --ink-muted: #b0bdd2;
 
   /* Emotion & Acoustic Accents */
-  --accent-jade: #4eead0;
+  --accent-jade: #79f6e0;
   --accent-jade-soft: rgba(78, 234, 208, 0.16);
   --accent-amber: #fcd34d;
   --accent-amber-soft: rgba(252, 211, 77, 0.16);
@@ -74,7 +80,7 @@
   --focus-ring: #7dd3fc;
 
   /* Slider Track & Thumb */
-  --track-bg: rgba(197, 207, 224, 0.24);
+  --track-bg: rgba(197, 207, 224, 0.48);
   --thumb-bg: #f6f8fc;
   --thumb-ring: rgba(78, 234, 208, 0.48);
 
@@ -111,11 +117,17 @@
   color-scheme: light;
 
   --bg-canvas: #eef2f6;
-  --pod-bg: rgba(248, 250, 252, 0.88);
-  --drawer-bg: rgba(251, 252, 254, 0.94);
-  --modal-bg: rgba(253, 254, 255, 0.97);
+  --pod-bg: rgba(248, 251, 255, 0.80);
+  --rail-bg: rgba(248, 251, 255, 0.85);
+  --clock-bg: rgba(239, 255, 251, 0.68);
+  --shine: rgba(255, 255, 255, 0.46);
+  --facet: rgba(255, 255, 255, 0.38);
+  --rim: rgba(255, 255, 255, 0.98);
+  --inset: rgba(51, 74, 101, 0.07);
+  --drawer-bg: rgba(249, 252, 255, 0.84);
+  --modal-bg: rgba(250, 252, 255, 0.86);
   --pod-solid: #f8fafc;
-  --card-inner-bg: #f1f5f9;
+  --card-inner-bg: rgba(255, 255, 255, 0.4);
   --card-inner-hover: #e7edf4;
   --control-bg: rgba(15, 23, 38, 0.065);
   --control-hover: rgba(15, 23, 38, 0.115);
@@ -127,7 +139,7 @@
   --glider-border: rgba(8, 88, 80, 0.38);
   --pod-border: rgba(15, 23, 38, 0.12);
   --pod-specular: rgba(255, 255, 255, 0.94);
-  --pod-shadow: 0 18px 48px rgba(15, 23, 38, 0.16), inset 0 1px 0 0 var(--pod-specular);
+  --pod-shadow: 0 14px 42px rgba(15, 23, 38, 0.16), 0 3px 8px rgba(15, 23, 38, 0.08), inset 0 1px 0 0 var(--pod-specular);
   --modal-backdrop: rgba(15, 23, 38, 0.30);
   --hero-halo: radial-gradient(circle, rgba(248, 250, 252, 0.52) 0%, rgba(248, 250, 252, 0.16) 50%, transparent 74%);
   --circadian-track: linear-gradient(90deg, #283a61 0%, #3e4f78 17%, #e59377 27%, #5daee0 42%, #82c8f2 54%, #eb9448 74%, #4f4673 86%, #283a61 100%);
@@ -149,7 +161,7 @@
   --cta-ink: #ffffff;
   --focus-ring: #0284c7;
 
-  --track-bg: rgba(55, 67, 87, 0.22);
+  --track-bg: rgba(55, 67, 87, 0.55);
   --thumb-bg: #085850;
   --thumb-ring: rgba(8, 88, 80, 0.30);
 }

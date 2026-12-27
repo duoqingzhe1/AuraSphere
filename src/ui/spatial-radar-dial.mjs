@@ -41,9 +41,44 @@ function drawRoundPill(ctx, x, y, w, h, r) {
   }
 }
 
-/**
- * Tactile Rotary Flow Timer Ring (#flowDialRing + #flowDialCanvas)
- */
+// Prefer the original anchor, then settle at the nearest free boundary. Unlike iterative
+// repulsion a later label cannot push an earlier one back onto another sound source.
+export function placeRadarLabels(orbs, width, height, pad = 10) {
+  const placed = [];
+  for (const item of orbs) {
+    const { lw, lh, lx, ly } = item;
+    const left = clamp(lx, pad, width - pad - lw);
+    const top = clamp(ly, pad, height - pad - lh);
+    const free = (x, y) => !orbs.some(o => o.px > x - 10 && o.px < x + lw + 10 &&
+      o.py > y - 10 && o.py < y + lh + 10) &&
+      !placed.some(o => o.lx < x + lw + 4 && o.lx + o.lw + 4 > x &&
+        o.ly < y + lh + 4 && o.ly + o.lh + 4 > y);
+    let best = Infinity;
+    function consider(x, y) {
+      const cost = (x - lx) ** 2 + (y - ly) ** 2;
+      if (cost >= best || x < pad || y < pad || x + lw > width - pad || y + lh > height - pad || !free(x, y)) return;
+      best = cost;
+      item.lx = x;
+      item.ly = y;
+    }
+    consider(left, top);
+    if (!Number.isFinite(best)) {
+      const xs = [left, pad, width - pad - lw];
+      const ys = [top, pad, height - pad - lh];
+      for (const o of orbs) {
+        xs.push(o.px - lw - 11, o.px + 11);
+        ys.push(o.py - lh - 11, o.py + 11);
+      }
+      for (const o of placed) {
+        xs.push(o.lx - lw - 5, o.lx + o.lw + 5);
+        ys.push(o.ly - lh - 5, o.ly + o.lh + 5);
+      }
+      for (const x of xs) for (const y of ys) consider(x, y);
+    }
+    placed.push(item);
+  }
+}
+
 export class RotaryFlowDial {
   constructor({ ringEl, canvas, onMinutesChange, onTogglePlay } = {}) {
     this.ringEl = ringEl || null;
@@ -83,6 +118,11 @@ export class RotaryFlowDial {
 
     this.ringEl.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const r = this.ringEl.getBoundingClientRect();
+      if (Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) < r.width * 0.27) {
+        this.onTogglePlay?.();
+        return;
+      }
       this.isDragging = true;
       try {
         this.ringEl.setPointerCapture(e.pointerId);
@@ -179,7 +219,7 @@ export class RotaryFlowDial {
     const cy = cssH * 0.5;
     const minSide = Math.min(cssW, cssH);
 
-    const targetRatio = this.isRunning
+    const targetRatio = this.isRunning || this.remainingSec < this.durationMin * 60
       ? clamp(this.remainingSec / Math.max(1, this.durationMin * 60), 0, 1)
       : clamp(this.durationMin / this.maxMinutes, 0.04, 1);
 
@@ -364,7 +404,7 @@ export class SpatialSoundstageRadar {
     const pointerToStage = (px, py, rect) => {
       const cx = rect.width * 0.5;
       const cy = rect.height * 0.52;
-      const rx = Math.max(40, rect.width * 0.41);
+      const rx = Math.max(40, rect.width * 0.40);
       const ry = Math.max(32, rect.height * 0.39);
       let vx = clamp((px - cx) / rx, -0.95, 0.95);
       let vy = clamp((py - cy) / ry, -0.92, 0.92);
@@ -384,7 +424,10 @@ export class SpatialSoundstageRadar {
     this.canvas.addEventListener('pointerdown', (e) => {
       const hit = hitTestOrb(e.clientX, e.clientY);
       if (!hit.id) return;
+      if (!e.isPrimary || e.button !== 0) return;
       this.draggingId = hit.id;
+      const orb = this._lastLayout.orbs.find(item => item.id === hit.id);
+      this.grab = { x: hit.px - orb.px, y: hit.py - orb.py, startX: hit.px, startY: hit.py };
       this._dragMoved = false;
       try {
         this.canvas.setPointerCapture(e.pointerId);
@@ -404,8 +447,9 @@ export class SpatialSoundstageRadar {
         return;
       }
 
+      if (!e.isPrimary || (!this._dragMoved && Math.hypot(px - this.grab.startX, py - this.grab.startY) < 3)) return;
       this._dragMoved = true;
-      const mapped = pointerToStage(px, py, rect);
+      const mapped = pointerToStage(px - this.grab.x, py - this.grab.y, rect);
       this.orbCoords.set(this.draggingId, { vx: mapped.vx, vy: mapped.vy });
       if (this.onOrbMove) {
         this.onOrbMove(this.draggingId, mapped.azimuthX, mapped.distanceY);
@@ -425,7 +469,7 @@ export class SpatialSoundstageRadar {
       } catch {
         // Safe cleanup
       }
-      if (!moved && this.onOrbToggle) {
+      if (e.type === 'pointerup' && !moved && this.onOrbToggle) {
         this.onOrbToggle(releasedId);
       }
     };
@@ -573,66 +617,8 @@ export class SpatialSoundstageRadar {
       });
     }
 
-    // 5. Strict Edge Clamping (>= 10px safe margin) + 12-Pass Pairwise Label & Dot Clearance Repulsion
     const SAFE_PAD = 10;
-    const clampBox = (o) => {
-      o.lx = clamp(o.lx, SAFE_PAD, Math.max(SAFE_PAD, cssW - SAFE_PAD - o.lw));
-      o.ly = clamp(o.ly, SAFE_PAD, Math.max(SAFE_PAD, cssH - SAFE_PAD - o.lh));
-    };
-
-    orbs.forEach(clampBox);
-
-    const MIN_GAP = 8;
-    const DOT_CLEAR = 12;
-    for (let pass = 0; pass < 12; pass += 1) {
-      for (let i = 0; i < orbs.length; i += 1) {
-        for (let j = i + 1; j < orbs.length; j += 1) {
-          const a = orbs[i];
-          const b = orbs[j];
-          const ax = a.lx + a.lw * 0.5;
-          const ay = a.ly + a.lh * 0.5;
-          const bx = b.lx + b.lw * 0.5;
-          const by = b.ly + b.lh * 0.5;
-          const overlapX = (a.lw + b.lw) * 0.5 + MIN_GAP - Math.abs(ax - bx);
-          const overlapY = (a.lh + b.lh) * 0.5 + MIN_GAP - Math.abs(ay - by);
-          if (overlapX > 0 && overlapY > 0) {
-            if (overlapX < overlapY) {
-              const dir = ax <= bx ? -1 : 1;
-              a.lx += dir * overlapX * 0.56;
-              b.lx -= dir * overlapX * 0.56;
-            } else {
-              const dir = ay <= by ? -1 : 1;
-              a.ly += dir * overlapY * 0.56;
-              b.ly -= dir * overlapY * 0.56;
-            }
-            clampBox(a);
-            clampBox(b);
-          }
-        }
-      }
-
-      // Enforce dot-to-label clearance at the end of every pass so no label ever grazes any orb dot
-      for (let i = 0; i < orbs.length; i += 1) {
-        const a = orbs[i];
-        for (let k = 0; k < orbs.length; k += 1) {
-          const dot = orbs[k];
-          const ax = a.lx + a.lw * 0.5;
-          const ay = a.ly + a.lh * 0.5;
-          const overlapX = a.lw * 0.5 + DOT_CLEAR - Math.abs(ax - dot.px);
-          const overlapY = a.lh * 0.5 + DOT_CLEAR - Math.abs(ay - dot.py);
-          if (overlapX > 0 && overlapY > 0) {
-            if (overlapY <= overlapX) {
-              const dirY = ay < dot.py ? -1 : 1;
-              a.ly += dirY * (overlapY + 1.5);
-            } else {
-              const dirX = ax < dot.px ? -1 : 1;
-              a.lx += dirX * (overlapX + 1.5);
-            }
-            clampBox(a);
-          }
-        }
-      }
-    }
+    placeRadarLabels(orbs, cssW, cssH, SAFE_PAD);
 
     // 6. Draw Subtle Leader Lines, Glowing Sound Orbs & High-Contrast Pill Labels
     for (const o of orbs) {

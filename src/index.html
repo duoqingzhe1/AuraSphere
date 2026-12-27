@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none';">
+  <meta name="referrer" content="no-referrer">
   <title>AuraSphere @@VERSION@@ · 灵境 — 交互式空间乐器、昼夜流光与心流桌面舱</title>
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/aura.css">
@@ -18,10 +19,11 @@
   <header class="liquid-pod" id="topBar" aria-label="灵境顶部世界与快捷栏">
     <div class="brand-cluster">
       <div class="brand-mark" aria-hidden="true">
-        <svg class="svg-icon" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="8.5"/>
-          <path d="M12 3.5C15.5 7 15.5 17 12 20.5C8.5 17 8.5 7 12 3.5Z"/>
-          <path d="M4.2 12H19.8"/>
+        <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.4">
+          <circle cx="18" cy="18" r="14.6"/>
+          <ellipse cx="18" cy="18" rx="8.4" ry="14.6" transform="rotate(36 18 18)"/>
+          <ellipse cx="18" cy="18" rx="16.6" ry="6" transform="rotate(-26 18 18)"/>
+          <circle cx="28" cy="9" r="2.1" fill="currentColor"/>
         </svg>
       </div>
       <div class="brand-meta">
@@ -66,16 +68,16 @@
     <div class="top-utilities">
       <button type="button" class="util-btn" id="cmdBtn" aria-label="打开灵境指令面板 (Ctrl+K)">
         <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/></svg>
-        <span class="util-label">灵境指令</span>
-        <kbd class="kbd-pill">⌘K</kbd>
+        <span class="util-label">指令</span>
+        <kbd class="kbd-pill" id="cmdKeyHint">Ctrl K</kbd>
       </button>
       <button type="button" class="util-btn" id="postcardBtn" aria-label="生成典藏声音明信片海报">
         <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17l4.8-4.2 3.5 3 3.2-2.6 4 3.8"/></svg>
-        <span class="util-label">声音明信片</span>
+        <span class="util-label">明信片</span>
       </button>
       <button type="button" class="util-btn" id="zenBtn" aria-label="开启沉浸无界影院模式 (快捷键 Z)">
         <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg>
-        <span class="util-label">沉浸无界</span>
+        <span class="util-label">沉浸</span>
         <kbd class="kbd-pill">Z</kbd>
       </button>
       <button type="button" class="util-btn" id="themeBtn" aria-label="切换曜石暗夜与晨雾凝脂光学主题">
@@ -90,7 +92,7 @@
     <div class="hero-editorial">
       <span class="hero-greeting" id="heroGreeting">夜色静谧 · 静谧冥思</span>
       <div class="hero-circadian-meta">
-        <button type="button" class="circadian-auto-pill" id="circadianAutoBtn" aria-pressed="false" aria-label="切换实时本机时间同步或手动天光" title="点击切换本机实时时间同步">手动</button>
+        <button type="button" class="circadian-auto-pill" id="circadianAutoBtn" aria-pressed="false" aria-label="切换实时本机时间同步或手动天光" title="点击切换本机实时时间同步">同步</button>
         <time class="hero-clock tabular-nums" id="heroClock">21:30 · 夜色</time>
       </div>
     </div>
@@ -128,19 +130,19 @@
       <button type="button" class="btn-icon-soft" id="timerResetBtn" aria-label="重置心流倒计时" title="重置计时">
         <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.5"/><path d="M4 4v4.5h4.5"/></svg>
       </button>
-      <button type="button" class="btn-icon-soft" id="timerBowlBtn" aria-label="完成时轻叩颂钵余韵提示" aria-pressed="true" title="完成时轻叩颂钵（点击可试听开关）">
+      <button type="button" class="btn-icon-soft" id="timerBowlBtn" aria-label="完成时轻叩颂钵余韵提示" aria-pressed="true" title="切换计时结束提示音">
         <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a8 8 0 0 0 16 0H4z"/><path d="M7 10c2-1.8 8-1.8 10 0M12 5v2.5"/></svg>
       </button>
     </div>
 
     <div class="hero-focus-foot">
-      <span>今日心流 <strong class="tabular-nums" id="heroTodayMinutes">45</strong> 分钟</span>
-      <span>连续心流 <strong class="tabular-nums" id="heroStreakDays">3</strong> 日</span>
+      <span>今日心流 <strong class="tabular-nums" id="heroTodayMinutes">0</strong> 分钟</span>
+      <span>连续心流 <strong class="tabular-nums" id="heroStreakDays">0</strong> 日</span>
     </div>
   </section>
 
   <!-- Floating 8-String Zero-Wrong-Note Harmonia Touch & Keyboard Instrument Pod -->
-  <section class="liquid-pod harmonia-pod" id="harmoniaPod" data-open="false" aria-label="灵境琴垫八弦空间乐器" aria-hidden="true">
+  <section class="liquid-pod harmonia-pod" id="harmoniaPod" data-open="false" inert aria-label="灵境琴垫八弦空间乐器" aria-hidden="true">
     <div class="harmonia-head">
       <div class="harmonia-title-cluster">
         <span class="harmonia-title">灵境琴垫</span>
@@ -162,13 +164,17 @@
   <div class="drawer-scrim" id="drawerScrim" data-open="false" aria-hidden="true"></div>
 
   <!-- Drawer 1: 混音星图 (#mixerDrawer) -->
-  <aside class="spatial-drawer" id="mixerDrawer" data-open="false" aria-label="360度空间混音星图抽屉" aria-hidden="true">
+  <aside class="spatial-drawer" id="mixerDrawer" data-open="false" inert aria-label="360度空间混音星图抽屉" aria-hidden="true">
     <div class="sheet-grabber" aria-hidden="true"></div>
     <div class="drawer-head">
       <div class="drawer-titles">
         <h2 class="drawer-title">混音星图</h2>
-        <p class="drawer-subtitle">拖拽声源星球调节 360° 方位声像与空间混响深度</p>
+        <p class="drawer-subtitle">拖动声源调整远近，点按名称静音</p>
       </div>
+      <button type="button" class="btn-icon-soft recipe-open" id="shareMixBtn" aria-haspopup="dialog" aria-controls="mixModal">
+        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M6 10H4v10h16V10h-2"/></svg>
+        配方
+      </button>
       <button type="button" class="drawer-close-btn" data-close-drawer="mixerDrawer" aria-label="收起混音星图">
         <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -176,8 +182,8 @@
     <div class="drawer-body">
       <div class="inner-card radar-stage-card">
         <div class="section-label-row">
-          <span class="section-label">360° 空间声场雷达</span>
-          <span class="section-hint" id="radarActiveHint">拖拽星球 · 近场清晰 / 远景空灵</span>
+          <span class="section-label">空间声场</span>
+          <span class="section-hint" id="radarActiveHint">近处清晰 · 远处空灵</span>
         </div>
         <canvas id="spatialRadarCanvas" width="760" height="376" aria-label="360度空间声源拖拽星图"></canvas>
       </div>
@@ -186,7 +192,7 @@
 
       <div class="inner-card">
         <div class="section-label-row">
-          <span class="section-label">生成式钢琴与合成器心境</span>
+          <span class="section-label">旋律心境</span>
           <output class="section-hint tabular-nums" id="pianoLevelVal">68%</output>
         </div>
         <div class="chip-row" id="pianoMoodGroup" role="group" aria-label="生成式音乐心境">
@@ -203,7 +209,7 @@
 
       <div class="inner-card">
         <div class="section-label-row">
-          <span class="section-label">双耳心流波共振</span>
+          <span class="section-label">双耳节拍</span>
           <span class="section-hint" id="binauralFreqHint">耳机聆听更佳</span>
         </div>
         <div class="chip-row binaural-grid" id="binauralGroup" role="group" aria-label="双耳心流波频段选择">
@@ -216,7 +222,7 @@
       </div>
 
       <div class="save-mix-row">
-        <input type="text" class="text-input" id="customMixNameInput" maxlength="28" placeholder="为当前混音星图命名，如：雨夜书房…" aria-label="自定义混音名称">
+        <input type="text" class="text-input" id="customMixNameInput" maxlength="28" placeholder="混音名称（选填）" aria-label="自定义混音名称">
         <button type="button" class="btn-cta" id="saveMixBtn">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4.5 4.5L19 7"/></svg>
           <span>收藏混音</span>
@@ -226,12 +232,12 @@
   </aside>
 
   <!-- Drawer 2: 呼吸共振与渐隐助眠仪式 (#breathDrawer) -->
-  <aside class="spatial-drawer" id="breathDrawer" data-open="false" aria-label="正念呼吸共振与渐隐助眠仪式抽屉" aria-hidden="true">
+  <aside class="spatial-drawer" id="breathDrawer" data-open="false" inert aria-label="正念呼吸共振与渐隐助眠仪式抽屉" aria-hidden="true">
     <div class="sheet-grabber" aria-hidden="true"></div>
     <div class="drawer-head">
       <div class="drawer-titles">
         <h2 class="drawer-title">呼吸共振</h2>
-        <p class="drawer-subtitle">跟随八瓣虹彩光华舒展，或开启音画渐隐安眠仪式</p>
+        <p class="drawer-subtitle">跟随花瓣舒展呼吸，或让声景渐渐淡去</p>
       </div>
       <button type="button" class="drawer-close-btn" data-close-drawer="breathDrawer" aria-label="收起呼吸共振">
         <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -251,7 +257,7 @@
 
       <div class="inner-card">
         <div class="section-label-row">
-          <span class="section-label">呼吸节律处方</span>
+          <span class="section-label">呼吸节律</span>
           <span class="section-hint" id="breathPatternDesc">4s 吸气 · 7s 屏息 · 8s 呼气</span>
         </div>
         <div class="chip-row" id="breathPatternGroup" role="group" aria-label="正念呼吸节律选择">
@@ -287,12 +293,12 @@
   </aside>
 
   <!-- Drawer 3: 灵感胶囊 (#journalDrawer) -->
-  <aside class="spatial-drawer" id="journalDrawer" data-open="false" aria-label="本地灵感胶囊抽屉" aria-hidden="true">
+  <aside class="spatial-drawer" id="journalDrawer" data-open="false" inert aria-label="本地灵感胶囊抽屉" aria-hidden="true">
     <div class="sheet-grabber" aria-hidden="true"></div>
     <div class="drawer-head">
       <div class="drawer-titles">
         <h2 class="drawer-title">灵感胶囊</h2>
-        <p class="drawer-subtitle">封存此刻闪现的念头与心境，100% 本地私密留驻</p>
+        <p class="drawer-subtitle">保存在当前浏览器，清除站点数据会一并移除</p>
       </div>
       <button type="button" class="drawer-close-btn" data-close-drawer="journalDrawer" aria-label="收起灵感胶囊">
         <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -302,7 +308,7 @@
       <div class="inner-card">
         <div class="section-label-row">
           <span class="section-label">此刻心境印记</span>
-          <span class="section-hint">离线本机保存 · 零云端上传</span>
+          <span class="section-hint">Ctrl / ⌘ + Enter 保存</span>
         </div>
         <div class="chip-row" id="capsuleMoodGroup" role="group" aria-label="灵感胶囊心境标签">
           <button type="button" class="choice-pill" data-capsule-mood="澄明" aria-pressed="true">澄明</button>
@@ -310,7 +316,7 @@
           <button type="button" class="choice-pill" data-capsule-mood="松弛" aria-pressed="false">松弛</button>
           <button type="button" class="choice-pill" data-capsule-mood="顿悟" aria-pressed="false">顿悟</button>
         </div>
-        <textarea class="capsule-textarea" id="capsuleInput" maxlength="200" placeholder="写下此刻浮现的一句灵感、夜读摘录或安静心绪…"></textarea>
+        <textarea class="capsule-textarea" id="capsuleInput" aria-label="灵感内容" maxlength="200" placeholder="写下此刻浮现的一句灵感、夜读摘录或安静心绪…"></textarea>
         <div class="capsule-compose-actions">
           <button type="button" class="btn-cta" id="addCapsuleBtn">
             <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -328,12 +334,12 @@
   </aside>
 
   <!-- Drawer 4: 今日心流 (#statsDrawer) -->
-  <aside class="spatial-drawer" id="statsDrawer" data-open="false" aria-label="今日心流统计与收藏抽屉" aria-hidden="true">
+  <aside class="spatial-drawer" id="statsDrawer" data-open="false" inert aria-label="今日心流统计与收藏抽屉" aria-hidden="true">
     <div class="sheet-grabber" aria-hidden="true"></div>
     <div class="drawer-head">
       <div class="drawer-titles">
         <h2 class="drawer-title">今日心流</h2>
-        <p class="drawer-subtitle">每日专注能量环、完成记录与私藏混音星图</p>
+        <p class="drawer-subtitle">外环 · 每日专注 90 分钟　内环 · 完成 5 轮</p>
       </div>
       <button type="button" class="drawer-close-btn" data-close-drawer="statsDrawer" aria-label="收起今日心流">
         <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -342,19 +348,19 @@
     <div class="drawer-body">
       <div class="inner-card">
         <div class="fitness-rings-layout">
-          <canvas id="statsRingsCanvas" width="224" height="224" aria-label="每日心流与呼吸双环进度图"></canvas>
+          <canvas id="statsRingsCanvas" width="224" height="224" aria-label="今日专注时间与完成轮次双环进度图"></canvas>
           <div class="fitness-metrics-col">
             <div class="metric-row-item">
               <span class="metric-row-label">今日专注</span>
-              <span class="metric-row-val tabular-nums" id="statsTodayMin">45 / 90m</span>
+              <span class="metric-row-val tabular-nums" id="statsTodayMin">0 / 90m</span>
             </div>
             <div class="metric-row-item">
               <span class="metric-row-label">完成心流</span>
-              <span class="metric-row-val tabular-nums" id="statsSessionsCount">2 轮</span>
+              <span class="metric-row-val tabular-nums" id="statsSessionsCount">0 轮</span>
             </div>
             <div class="metric-row-item">
               <span class="metric-row-label">连续心流</span>
-              <span class="metric-row-val tabular-nums" id="statsStreakCount">3 日</span>
+              <span class="metric-row-val tabular-nums" id="statsStreakCount">0 日</span>
             </div>
           </div>
         </div>
@@ -445,7 +451,7 @@
   </div>
 
   <!-- Zero-Chrome Zen Cinema Exit Pill -->
-  <button type="button" class="zen-exit-pill" id="zenExitBtn" aria-label="退出沉浸无界模式 (Esc 或 Z)">
+  <button type="button" class="zen-exit-pill" id="zenExitBtn" inert aria-label="退出沉浸无界模式 (Esc 或 Z)">
     <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
     <span>Esc / Z · 退出沉浸</span>
   </button>
@@ -454,8 +460,10 @@
   <dialog class="aura-modal" id="cmdModal" aria-label="灵境全局快捷指令检索">
     <div class="cmd-search-bar">
       <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/></svg>
-      <input type="search" id="cmdInput" autocomplete="off" placeholder="搜索光影世界、灵境琴垫音色、昼夜天光、渐隐助眠或呼吸节律…" aria-label="输入指令关键词">
-      <kbd class="kbd-pill">Esc</kbd>
+      <input type="search" id="cmdInput" role="combobox" aria-controls="cmdList" aria-expanded="true" autocomplete="off" placeholder="搜索场景、音色、配方或计时…" aria-label="输入指令关键词">
+      <button type="button" id="closeCmdBtn" class="drawer-close-btn" aria-label="关闭灵境指令">
+        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </div>
     <div class="cmd-results" id="cmdList" role="listbox" aria-label="匹配指令列表"></div>
   </dialog>
@@ -466,7 +474,7 @@
       <div class="drawer-head">
         <div class="drawer-titles">
           <h2 class="drawer-title">典藏声音明信片</h2>
-          <p class="drawer-subtitle">定格此刻的光影世界、昼夜天光、流光星尘与混音星群 (1600×1000 2× 高清海报)</p>
+          <p class="drawer-subtitle">定格此刻的天光与混音 · 1600 × 1000 px</p>
         </div>
         <button type="button" class="drawer-close-btn" id="closePostcardBtn" aria-label="关闭声音明信片窗口">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -482,9 +490,36 @@
         <button type="button" class="btn-icon-soft" id="refreshPostcardBtn">刷新取景</button>
         <button type="button" class="btn-cta" id="downloadPostcardBtn">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11.5L12 16l4.5-4.5M5 19.5h14"/></svg>
-          <span>下载海报 (.png)</span>
+          <span>下载明信片</span>
         </button>
       </div>
+    </div>
+  </dialog>
+
+  <dialog id="mixModal" class="aura-modal" aria-labelledby="mixHeading">
+    <div class="drawer-head">
+      <div class="drawer-titles">
+        <h2 class="drawer-title" id="mixHeading">混音配方</h2>
+        <p class="drawer-subtitle" id="mixSummary"></p>
+      </div>
+      <button type="button" class="drawer-close-btn" id="closeMixBtn" aria-label="关闭混音配方">
+        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="recipe-body">
+      <p>分享此刻的天光、六轨声场与琴垫音色。保留对方的主音量，不含名称、灵感和专注记录。</p>
+      <label class="section-label" for="mixLink">分享链接</label>
+      <input class="text-input" id="mixLink" type="text" readonly>
+      <div class="recipe-actions">
+        <button type="button" id="copyMixBtn" class="btn-cta">复制链接</button>
+        <button type="button" id="copyCodeBtn" class="btn-icon-soft">复制离线码</button>
+      </div>
+      <label class="section-label" for="mixImport">载入他人的配方</label>
+      <div class="save-mix-row">
+        <input class="text-input" id="mixImport" autocomplete="off" spellcheck="false" maxlength="1024" placeholder="粘贴链接或 #mix=…">
+        <button type="button" id="applyMixBtn" class="btn-icon-soft">载入</button>
+      </div>
+      <p id="mixStatus" role="status" aria-live="polite">离线使用时，可在这里粘贴配方码。</p>
     </div>
   </dialog>
 

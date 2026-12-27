@@ -1,140 +1,66 @@
-# AuraSphere · 灵境 2.0
+# AuraSphere · 灵境 2.1
 
-**Interactive Spatial Instrument & Living Sanctuary · 交互式空间乐器、24h 昼夜生成式光影声景与渐隐助眠心流桌面舱**
+一座可以自己调音的桌面声景。选一处风景，把雨声拉到近处，拨一根弦，或安静地计时 25 分钟。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-0c776c.svg)](LICENSE)
-[![Offline Single-File](https://img.shields.io/badge/Offline-Single--File%20325KB-0b685f.svg)](https://github.com/duoqingzhe1/AuraSphere/releases/latest)
-[![Zero External Requests](https://img.shields.io/badge/Network-0%20External%20Requests-4eead0.svg)](#离线隐私与工程红线)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-20%2F20%20Passing-16a34a.svg)](#开发构建与测试)
+[在线打开](https://duoqingzhe1.github.io/AuraSphere/) · [下载单文件 HTML](https://github.com/duoqingzhe1/AuraSphere/raw/refs/heads/main/dist/index.html) · [维护手册](HANDOFF.md) · [MIT](LICENSE)
 
-> **在线即刻体验（GitHub Pages）**：<https://duoqingzhe1.github.io/AuraSphere/>
-> **纯离线单文件下载**：前往 [Releases](https://github.com/duoqingzhe1/AuraSphere/releases) 下载 `AuraSphere-2.0.0-offline.html`，断网环境下双击即可在任意现代浏览器中完整运行。
+![京都夜雨，石灯映水与心流计时环](docs/showcase/01_hero_kyoto_circadian.png)
 
-![AuraSphere 2.0 冰岛极光与零错音灵境琴垫](docs/showcase/02_harmonia_aurora_meteors.png)
+## 从京都夜雨开始
 
----
+- **听声景**　点击底部「开启声景」。六个世界各有一套合成声场。拖动天光滑块，或打开时钟同步，让风景跟随本机时间。
+- **调远近**　在「混音星图」中拖动声源，左右调整方向，远近改变空间感。推子调节音量，点声轨名称切换静音。点击「收藏混音」，在「今日心流」里再次载入。
+- **弹一段**　按 `P` 展开八弦琴垫，在琉璃琴、毛毡琴与暖电钢间切换。手指可以横向滑奏。琴垫跟随当前和声，背景暂停时也可以弹奏。
+- **专注或休息**　拖动刻度环调节 5 到 120 分钟，点圆心开始或暂停。可独立关闭结束颂钵。呼吸面板提供三种节律和 15、30、60 分钟助眠渐隐。
+- **留下灵感**　用「灵感胶囊」在本地记一句话，点对应条目的「制卡」生成 1600×1000 PNG。顶部「明信片」默认不引用私人文字。
 
-## 核心体验亮点
+## 分享一份配方
 
-`AuraSphere · 灵境 2.0` 融合 **Apple visionOS 液态玻璃光学层次**、**WCAG 2.2 AAA 双全天候对比度规范** 与 **阻尼弹簧微交互物理**，在 **约 325 KB 的单一 HTML 文件**内以 **零外部音频采样、零外部字体与 CDN 请求** 实现完整的空间声景、生成式影院与交互式乐器体验：
+打开 **混音星图 → 配方**。复制链接给朋友，或把离线码粘贴进另一份 2.1 单文件的「载入他人的配方」。也可以在指令面板中搜索「配方」。浏览器不允许写剪贴板时，选中的文字可手动复制。
 
-### 1. 零错音交互式空间灵境琴垫（`Harmonia Touch & Keyboard Pad`）
-- **全时键盘 `A–K` + 液态玻璃 8 弦触控滑奏**：无需懂乐理，随时敲击电脑键盘 `A / S / D / F / G / H / J / K`（在 `Z` 键沉浸影院态下依然可用），或按 `P` 键展开悬浮 8 弦琴垫点击与横向滑动抚弦（Glissando Strum）。
-- **实时马尔可夫和弦调式吸附**：自动锁定当前生成式作曲器的调式与活跃和弦（`京都五声 D-Pentatonic`、`落日爵士 F-Ionian Maj9`、`极光漂浮 C-Lydian`），跨越 4 种心境 × 5 组和弦 × 8 根琴弦实现 **100% 调内协和零错音**。
-- **三款纯 WebAudio 物理合成音色**：内置 **空灵琉璃竖琴（Crystal Harp）**、**静谧毛毡钢琴（Felt Piano）** 与 **落日暖电钢（Warm Rhodes）**，经由圣堂立体声卷积混响同场共鸣。
-- **六世界同帧专属自然奇观绽放**：每一次触音在 6 座 60 FPS WebGL2 世界中激发专属光影奇观——`京都夜雨` 池水俯视椭圆琥珀金涟与升空流萤、`冰岛极光` 翡翠紫罗兰流星、`深海微光` 水母荧光脉冲环、`落日胶片` 35mm 宽银幕横向暖金眩光、`雪夜壁炉` 飞升暖金星火、`微雨窗景` 城市霓虹双环散景。
+配方记录场景、当下天光、六轨音量与位置、静音、混响、旋律、双耳节拍和琴垫音色。打开链接时会停在分享时刻，接收者自己决定何时播放。载入不会改写对方的主音量、计时或收藏。分享的内容没有加密，持有链接的人可以读取参数。配方不含笔记、名称、专注记录或设备路径。
 
-### 2. 24 小时昼夜天光时间轴（`Circadian Sky Scrubber`）与 60 FPS 流体星尘轨迹
-- **周期 $C^1$ Hermite 昼夜天光解算**：支持一键同步本机真实时钟（`实时`），或自由拨动 `00:00–24:00` 渐变时间轴及 `晨曦 (06:00)` / `正午 (12:30)` / `暮金 (17:45)` / `子夜 (00:00)` 四时胶囊，连续平滑调制 6 座 WebGL2 世界的太阳高度、星穹灯火与三维色温。
-- **零 GC 高斯柔光流体星尘**：预烘焙 `64×64` 六阶径向高斯离屏精灵、`128` 粒子固定对象池与 `22` 节点分段二次贝塞尔双层流光丝带，鼠标划过画布即可拉出柔和星尘轨迹；开启系统 `prefers-reduced-motion` 时自动静默停喷。
+网页首次访问需要网络。要完全离线使用，请将 HTML 保存到本地后双击打开，所有声音与画面由浏览器生成。页面不加载远程脚本、音频、字体或统计服务。收藏、灵感与记录存放在当前浏览器中。换设备、移动文件、清理站点数据或使用隐私浏览时，原有记录可能无法访问。
 
-### 3. 指数级渐隐助眠仪式（`Sleep Fade-Out Ritual`）
-- 提供 `15 分钟`、`30 分钟`、`60 分钟` 与 `关闭` 四档晚安处方（底部空间坞、呼吸共振抽屉与 `⌘K` 全局指令三端同步）。
-- 音频增益与画面亮度按独立指数包络严格单调平滑衰减（不篡改用户设定的主音量滑块），倒计时归零瞬间双通道精确归 `0` 并自动暂停声景，轻触任意处即刻温柔唤醒。
+## 实际界面
 
-### 4. 全功能空间声景与正念心流桌面舱
-- **6 座 60 FPS WebGL2 按场景惰性编译光影世界**（附 Canvas 2D 艺术降级）：`京都夜雨`、`冰岛极光`、`深海微光`、`落日胶片`、`雪夜壁炉`、`微雨窗景`，支持 `1.8 s` 硬件 Alpha 双景叠化，常态桌面留出 **`80.3%`** 无遮挡动态画幅。
-- **纯 WebAudio 六轨物理拟音 + 360° 空间混音星图**：细雨、潮汐、晚风、壁炉、黑胶、风铃六枚声源星球支持雷达盘自由拖拽调节立体声方位与空气高频吸收混响深度，支持私藏混音本地保存与 JSON 导出；内置 `Alpha 10 Hz / Beta 16 Hz / Theta 6 Hz / Delta 2.5 Hz` 双耳心流波。
-- **60 刻度阳极氧化心流旋钮、八瓣虹彩正念呼吸与 `1600×1000` 声音明信片**：支持圆周拖拽磁吸调时（`5–120m`）与颂钵余韵、三套正念呼吸节律（`4-7-8` / `4-4-4-4` / `5.5s`）、本机私密灵感胶囊以及一键导出带昼夜天光与星尘画面的 `1600×1000`（2× 高清）徕卡画框 `.png` 海报。
-- **全天候双光学主题与键盘心流闭环**：`曜石暗夜`（主文字 `18.26:1`）⇄ `晨雾凝脂`（主文字 `17.00:1`）零涂抹瞬时切换，`Ctrl+K / ⌘K` 全局指令面板，`Z` 键无界沉浸影院模式。
-
----
-
-## 视觉实测画廊（2× Retina）
-
-| 京都夜雨主屏 · 24h 天光与流光星尘 | 京都夜雨 · 池水金涟流萤与 360° 混音星图 |
+| 冰岛极光 · 八弦琴垫 | 京都夜雨 · 混音星图 |
 | :---: | :---: |
-| ![京都夜雨主屏](docs/showcase/01_hero_kyoto_circadian.png) | ![京都金涟与混音星图](docs/showcase/03_kyoto_fireflies_mixer.png) |
-| **17:45 暮金落日胶片 · 晨雾凝脂白昼主题** | **深海微光 · 八瓣呼吸与 15/30/60m 渐隐助眠** |
-| ![暮金落日与白昼主题](docs/showcase/04_golden_coast_mist_daylight.png) | ![深海微光与渐隐助眠](docs/showcase/05_sleep_ritual_abyssal.png) |
+| ![琴垫滑奏](docs/showcase/02_harmonia_aurora_meteors.png) | ![混音与琴垫](docs/showcase/03_kyoto_fireflies_mixer.png) |
+| **落日胶片 · 暮金** | **深海微光 · 呼吸与助眠** |
+| ![晨雾主题](docs/showcase/04_golden_coast_mist_daylight.png) | ![呼吸引导](docs/showcase/05_sleep_ritual_abyssal.png) |
 
 <details>
-<summary>点击展开移动端 390×844 竖屏 8 弦触控琴垫实测截图</summary>
-<p align="center">
-  <img src="docs/showcase/06_mobile_harmonia_pad.png" alt="移动端 390x844 灵境触控琴垫" width="320">
-</p>
+<summary>手机竖屏 · 390×844</summary>
+<img src="docs/showcase/06_mobile_harmonia_pad.png" alt="手机上的八弦琴垫" width="320">
 </details>
-
----
 
 ## 快捷键一览
 
 | 快捷键 | 功能说明 |
 | :--- | :--- |
-| `A` `S` `D` `F` `G` `H` `J` `K` | 零错音即兴弹奏 8 根空间琴弦（全时可用，含 `Z` 键沉浸态） |
+| `A` `S` `D` `F` `G` `H` `J` `K` | 零错音即兴弹奏 8 根空间琴弦（含沉浸模式，输入和对话框内停用） |
 | `P` | 展开 / 收起悬浮液态玻璃 8 弦灵境琴垫 |
 | `Ctrl + K` / `⌘ + K` | 打开全局快捷指令面板（检索世界、琴垫音色、天光四时、助眠与呼吸） |
 | `Z` | 进入 / 退出零控件无界沉浸影院模式 |
 | `Esc` | 收起当前抽屉、指令面板或退出沉浸模式 |
+| `←` / `→` 或 `Home` / `End`（聚焦场景） | 切换场景或跳到首尾 |
 | `←` / `→`（聚焦计时环） | 以 5 分钟步进无障碍调节心流专注时长 |
 
 ---
 
 ## 开发构建与测试
 
-环境要求：**Node.js >= 20**（零生产运行时依赖，开发构建使用 `esbuild`）。
+推荐 Node.js 22。运行时没有第三方依赖，打包使用 esbuild。请在 Git 工作区执行以下命令。
 
 ```bash
-# 1. 安装开发构建依赖
-npm install
-
-# 2. 运行 20 项音频物理拟音、零错音调式、昼夜天光与助眠包络单元测试
+npm install --no-audit --no-fund --package-lock=false
 npm test
-
-# 3. 打包单文件纯离线 HTML（输出至 dist/index.html，约 325 KB）
 npm run build
-
-# 4. 可选：运行三视口双主题无头 Edge 2× Retina 全链路 E2E 审计（需本机安装 Edge 与 Playwright）
+npm run check:public
 npm run check:e2e
 ```
 
----
+前四步由 GitHub Actions 执行，主分支构建成功后部署 Pages。最后一步需要本机的 Playwright 和支持 WebGL2 的 Edge 或 Chromium。可用 `PLAYWRIGHT_PATH` 指向 Playwright 模块、用 `EDGE_PATH` 指向浏览器可执行文件。验收会在三个视口、两种主题下检查控件与声画交互，输出 19 张 2× 截图。可将 `AURASPHERE_SHOT_DIR` 指向单独的空目录。
 
-## 项目架构与文档索引
-
-```text
-AuraSphere/
-├── src/
-│   ├── index.html                      # 应用语义骨架与离线 CSP 策略
-│   ├── audio/
-│   │   ├── dsp-channels.mjs            # 六轨自然拟音物理合成与颂钵泛音
-│   │   ├── generative-composer.mjs     # 四心境马尔可夫算法作曲与双耳心流波
-│   │   ├── harmonia-instrument.mjs     # 零错音 8 弦调式吸附与三款琴垫音色合成
-│   │   ├── sleep-ritual.mjs            # 15/30/60m 音画双通道指数渐隐助眠控制器
-│   │   └── spatial-mixer.mjs           # 360° 空间声学总线、圣堂混响与混音持久化
-│   ├── worlds/
-│   │   ├── circadian-sky.mjs           # 24h 周期 C1 Hermite 昼夜天光色温解算器
-│   │   ├── stardust-trail.mjs          # 零 GC 高斯柔光精灵流体星尘与流光丝带
-│   │   ├── webgl-scenes.mjs            # 6 座按场景惰性编译 WebGL2 光影世界与触音绽放
-│   │   ├── breathing-geometry.mjs      # 八瓣虹彩正念呼吸 C1 连续几何渲染器
-│   │   └── postcard-renderer.mjs       # 1600×1000 徕卡画框声音明信片合成器
-│   ├── ui/
-│   │   ├── app.mjs                     # 60 FPS 主帧编排与 window.__AURASPHERE__ 契约
-│   │   ├── harmonia-pad.mjs            # 8 弦液态玻璃触控滑奏与键盘 A–K 控制器
-│   │   ├── spatial-radar-dial.mjs      # 60 刻度旋钮环、360° 混音星图与微波形
-│   │   ├── ritual-drawers.mjs          # 单抽屉互斥、呼吸助眠、灵感胶囊与今日心流
-│   │   └── spotlight-zen.mjs           # ⌘K 全局快捷指令与 Z 键沉浸无界影院
-│   └── styles/
-│       ├── tokens.css                  # 双光学主题 WCAG AAA 令牌与弹簧物理曲线
-│       └── aura.css                    # 液态玻璃浮舱与 390×844 原生 iOS 底部抽屉样式
-├── tests/
-│   ├── aura-core.test.mjs              # 10 项核心音频、零错音和声与助眠衰减单测
-│   └── aura-worlds.test.mjs            # 10 项昼夜天光、WebGL2 绽放、星尘与明信片单测
-├── tools/build.mjs                     # ESBuild 单文件纯离线 HTML 打包器
-├── qc/aurasphere-e2e.cjs               # 三视口双主题 2× Retina 无头浏览器审计脚本
-├── docs/
-│   ├── AURASPHERE_DESIGN_AND_OSS_SPEC.md # 10 仓开源排雷、Apple 空间光学规范与 A01..A24 门禁
-│   └── showcase/                       # 2× Retina 精选展示图集
-├── HANDOFF.md                          # 工程架构、红线契约与后续演进交接手册
-└── LICENSE                             # MIT License
-```
-
-### 离线隐私与工程红线
-- **100% 离线零追踪**：构建产物内嵌全部样式、脚本与 GLSL 着色器，强制声明 `Content-Security-Policy: default-src 'none'`，本地灵感胶囊与自定义混音星图全部留驻浏览器 `localStorage`。
-- **完整架构规范与交接文档**：详见 [docs/AURASPHERE_DESIGN_AND_OSS_SPEC.md](docs/AURASPHERE_DESIGN_AND_OSS_SPEC.md) 与 [HANDOFF.md](HANDOFF.md)。
-
----
-
-## 开源许可
-
-本项目遵循 [MIT License](LICENSE) 开源发布。
+详见 [2.1 工程交接](HANDOFF.md) 与 [2.0 设计和选型记录](docs/AURASPHERE_DESIGN_AND_OSS_SPEC.md)。

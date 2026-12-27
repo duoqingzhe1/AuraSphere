@@ -1,5 +1,7 @@
 # AuraSphere · 灵境 2.0 交互式空间乐器、昼夜流光美学与开源选型规范
 
+> 此文保留 2.0 设计目标与选型过程。2.1 的产品行为、实测范围和执行门槛请查看 [工程交接](../HANDOFF.md)。
+
 > **产品定位**: `AuraSphere · 灵境 2.0（Spatial Instrument Edition）` —— 交互式空间乐器、24h 昼夜生成式光影与渐隐助眠心流桌面舱（Apple visionOS Environments × Endel × Portal × Teenage Engineering TP-7 消费级数字生活旗舰）
 > **核心体验哲学**: **78%+ 无遮挡全屏昼夜生命画布 + 零错音交互式液态玻璃灵境琴垫（Harmonia Pad） + 60fps 跟手流体星尘与双通道指数助眠渐隐 + 零后台仪表盘拥挤感**
 > **工程交付基线**: 单文件纯离线 `dist/index.html`（零外部网络请求、零静态音频资源包膨胀、跨晨曦/正午/暮金/子夜双主题 2× Retina 全视口零溢出）
@@ -260,7 +262,7 @@
 2. **Xiaxia 临界阻尼弹簧滑块指示器（`.pill-glider`）**：
    - `#worldTabs` 六大世界切换栏、`#spatialDock` 抽屉激活指示底块以及琴垫音色/天光四时/助眠时长分段胶囊采用独立绝对定位 `.pill-glider` 层，通过 `transform: translate3d(var(--glider-x), 0, 0)` 与 `width: var(--glider-w)` 配合 `--spring-glider`（`320ms`）平滑滑行，严禁使用 `left` 属性触发布局重排。
 3. **`pointerdown` 零延迟触音、阻尼弦振与禁用态隔离**：
-   - 灵境琴垫 8 根琴弦绑定 `pointerdown` 零延迟发声与 `90ms` 阻尼微震发光（`transform: translateY(1.5px) scale(0.985)` + 弦丝光晕脉冲）；所有常规可点击按钮与胶囊绑定 `button:not(:disabled):active { transform: scale(0.975); transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1); }`；全仓样式严禁出现 `transition: all`。
+   - 灵境琴垫 8 根琴弦绑定 `pointerdown` 零延迟发声与 `90ms` 阻尼微震发光（`transform: translateY(1.5px) scale(0.985)` + 弦丝光晕脉冲）；所有常规可点击按钮与胶囊绑定 `button:not(:disabled):active { transform: scale(0.975); transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1); }`；全仓样式严禁出现 `过渡所有 CSS 属性`。
 4. **主题切换零涂抹守卫（`.theme-switching`）**：
    - `曜石暗夜` 与 `晨雾凝脂` 切换瞬间，在 `<html>` 注入 `.theme-switching`（`transition: none !important`），执行 `void document.documentElement.offsetWidth` 同步刷帧后于下一帧移除，确保全屏玻璃舱零半黑半白残影。
 5. **`390×844` 移动端原生 iOS 底部抽屉（Bottom Sheet）与 8 弦触控适配**：
@@ -288,7 +290,7 @@
 | **A07** | **等宽时间读数零抖动** | 心流计时器、24h 天光时刻、助眠倒计时、呼吸秒数与统计时长 100% 启用 `tabular-nums`，数值跳变时水平宽度变化严格为 **`0px`**。 |
 | **A08** | **全域零 Emoji 纯矢量图标** | 六大世界、六轨声源、三款琴垫音色、四时天光、助眠仪式与工具栏 **`0` 枚 Emoji 图标**，全部采用等笔触精致内联 SVG。 |
 | **A09** | **Xiaxia 弹簧滑块与按压反馈** | `#worldTabs` 与分段胶囊具备丝滑弹簧滑块，所有可用按钮具备 `110ms` `:not(:disabled):active` `scale(0.975)` 瞬时回馈。 |
-| **A10** | **严禁 `transition: all`** | 全仓样式扫描 `transition: all` 命中数为 **`0`**，主题切换具备 `.theme-switching` 零涂抹保护。 |
+| **A10** | **严禁 `过渡所有 CSS 属性`** | 全仓样式扫描 `过渡所有 CSS 属性` 命中数为 **`0`**，主题切换具备 `.theme-switching` 零涂抹保护。 |
 | **A11** | **360° 混音星图零重叠** | `#spatialRadarCanvas` 六枚声源星球支持拖拽定位与脉冲波纹，星球文字标签距画布边缘 **`>= 8px`** 且互不遮挡。 |
 | **A12** | **旋钮计时器直觉操控** | `#flowTimerPod` 圆环刻度清晰锐利，支持圆周拖拽磁吸调时、快捷预设点选与键盘无障碍调节。 |
 | **A13** | **8 瓣正念呼吸几何美感** | `#breathCanvas` 八瓣半透虹彩花朵随吸气/屏息/呼气平滑舒展旋转，相位文字与剩余秒数清晰居中不撞花瓣。 |

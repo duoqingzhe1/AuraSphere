@@ -11,6 +11,7 @@
 import { SOUND_CHANNELS, clamp } from '../audio/dsp-channels.mjs';
 import { BINAURAL_MODE_MAP, COMPOSER_MOOD_MAP } from '../audio/generative-composer.mjs';
 import { BREATH_PATTERN_MAP, BreathingPetalRenderer } from '../worlds/breathing-geometry.mjs';
+import { focusStats, addSession, dayKey } from './focus-history.mjs';
 import { composeSonicPostcard, downloadSonicPostcard } from '../worlds/postcard-renderer.mjs';
 import { getWorldScene } from '../worlds/webgl-scenes.mjs';
 
@@ -58,10 +59,35 @@ function safeWriteStorage(key, data) {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(key, JSON.stringify(data));
+      return true;
     }
   } catch {
-    // Ignore quota/sandbox barriers
+    // Keep the session copy when storage is unavailable.
   }
+  return false;
+}
+
+// Keep removal local to the item. Losing focus or waiting cancels the request.
+function confirmRemoval(button, remove) {
+  const label = button.textContent;
+  let timeout;
+  const reset = () => {
+    clearTimeout(timeout);
+    timeout = null;
+    button.textContent = label;
+    button.removeAttribute('data-confirm');
+  };
+  button.addEventListener('blur', reset);
+  button.addEventListener('click', () => {
+    if (timeout) {
+      reset();
+      remove();
+      return;
+    }
+    button.textContent = '确认' + label;
+    button.dataset.confirm = 'true';
+    timeout = setTimeout(reset, 5000);
+  });
 }
 
 function formatShortClock(date = new Date()) {
@@ -71,37 +97,6 @@ function formatShortClock(date = new Date()) {
   const hh = String(date.getHours()).padStart(2, '0');
   const min = String(date.getMinutes()).padStart(2, '0');
   return `${yyyy}.${mm}.${dd} ${hh}:${min}`;
-}
-
-function createInitialCapsules() {
-  return [
-    {
-      id: 'welcome-capsule-1',
-      mood: '澄明',
-      worldId: 'kyoto-rain',
-      worldTitle: '京都夜雨',
-      text: '雨声把喧嚣隔在庭院之外，呼吸慢下来的时候，灵感自己会浮出水面。',
-      pinned: true,
-      timestamp: formatShortClock(new Date()),
-    },
-  ];
-}
-
-function createInitialStats() {
-  return [
-    { id: 'sess-seed-1', worldTitle: '京都夜雨', minutes: 25, label: '深度心流', time: '今日 20:15' },
-    { id: 'sess-seed-2', worldTitle: '落日胶片', minutes: 20, label: '晚间阅读', time: '今日 17:40' },
-  ];
-}
-
-function createInitialStatsObject() {
-  return {
-    todayMinutes: 45,
-    goalMinutes: 90,
-    streakDays: 3,
-    completedSessions: 2,
-    history: createInitialStats(),
-  };
 }
 
 export class RitualDrawersController {
@@ -116,10 +111,12 @@ export class RitualDrawersController {
     flushWorldFrame,
     flushStardustFrame,
     onDrawerOpenChange,
+    onLoadMix,
     onSelectSleepPreset,
     showToast,
   } = {}) {
     this.audioEngine = audioEngine;
+    this.onLoadMix = onLoadMix;
     this.spatialRadar = spatialRadar;
     this.getWorldId = typeof getWorldId === 'function' ? getWorldId : () => 'kyoto-rain';
     this.getTheme = typeof getTheme === 'function' ? getTheme : () => 'obsidian';
@@ -138,19 +135,10 @@ export class RitualDrawersController {
     this.latestPostcard = null;
     this._lastModalTrigger = null;
 
-    this.capsules = safeReadStorage(CAPSULES_STORAGE_KEY, createInitialCapsules);
-    if (!Array.isArray(this.capsules) || this.capsules.length === 0) {
-      this.capsules = createInitialCapsules();
-      safeWriteStorage(CAPSULES_STORAGE_KEY, this.capsules);
-    }
+    const stored = safeReadStorage(CAPSULES_STORAGE_KEY, () => []);
+    this.capsules = Array.isArray(stored) ? stored.filter(c => c && c.id !== 'welcome-capsule-1') : [];
+    this.stats = focusStats(safeReadStorage(STATS_STORAGE_KEY, () => null));
 
-    this.stats = safeReadStorage(STATS_STORAGE_KEY, createInitialStatsObject);
-    if (!this.stats || typeof this.stats !== 'object' || !Array.isArray(this.stats.history)) {
-      this.stats = createInitialStatsObject();
-      safeWriteStorage(STATS_STORAGE_KEY, this.stats);
-    }
-
-    this._seedStarterCustomMixIfEmpty();
     this._initBreathingEngine();
     this._buildChannelFaders();
     this._bindEvents();
@@ -159,39 +147,10 @@ export class RitualDrawersController {
     this.renderStatsAndSavedMixes();
   }
 
-  _seedStarterCustomMixIfEmpty() {
-    if (!this.audioEngine || typeof this.audioEngine.listCustomMixes !== 'function') return;
-    if (this.audioEngine.listCustomMixes().length === 0) {
-      const prevVol = typeof this.audioEngine.getMasterVolume === 'function' ? this.audioEngine.getMasterVolume() : 0.78;
-      const prevWorld = this.getWorldId();
-      try {
-        this.audioEngine.importMixJSON(JSON.stringify({
-          id: 'mix-curated-cabin',
-          name: '雪夜木屋静读',
-          sceneId: 'alpine-hearth',
-          composerMood: 'zen',
-          composerLevel: 0.58,
-          binauralMode: 'alpha',
-          binauralLevel: 0.14,
-          reverbMix: 0.38,
-          channels: {
-            rain: { level: 0.0, x: -0.35, y: 0.50, muted: false, solo: false },
-            tide: { level: 0.0, x: 0.30, y: 0.60, muted: false, solo: false },
-            wind: { level: 0.36, x: 0.52, y: 0.62, muted: false, solo: false },
-            hearth: { level: 0.76, x: -0.14, y: 0.20, muted: false, solo: false },
-            vinyl: { level: 0.28, x: 0.20, y: 0.18, muted: false, solo: false },
-            chime: { level: 0.16, x: -0.44, y: 0.54, muted: false, solo: false },
-          },
-        }), { saveToLibrary: true, immediate: true });
-        this.audioEngine.applySceneRecipe(prevWorld, { immediate: true });
-        this.audioEngine.setMasterVolume(prevVol);
-        if (this.spatialRadar) {
-          this.spatialRadar.syncFromAudioState(this.audioEngine.getChannelStates(), true);
-        }
-      } catch {
-        // Ignore if import signature differs
-      }
-    }
+  refreshDay() {
+    if (this.stats.day === dayKey()) return;
+    this.stats = focusStats(this.stats);
+    this.renderStatsAndSavedMixes();
   }
 
   _initBreathingEngine() {
@@ -320,9 +279,11 @@ export class RitualDrawersController {
         const scene = getWorldScene(this.getWorldId());
         const finalName = rawName || `${scene.shortTitle} · 私藏星图`;
         this.audioEngine.saveCustomMix(finalName);
-        if (mixNameInput) mixNameInput.value = '';
+        if (mixNameInput && this.audioEngine.mixesPersisted) mixNameInput.value = '';
         this.renderStatsAndSavedMixes();
-        this.showToast(`已收藏混音星图「${finalName}」`);
+        this.showToast(this.audioEngine.mixesPersisted
+          ? '已收藏 · 在「今日心流」里载入'
+          : '无法写入本机，混音暂存在此页面');
       });
     }
 
@@ -385,8 +346,8 @@ export class RitualDrawersController {
           return;
         }
         this.addCapsule(txt, this.selectedCapsuleMood);
-        if (capInput) capInput.value = '';
-        this.showToast('灵感胶囊已封存至本机');
+        if (capInput && this.capsulesPersisted) capInput.value = '';
+        this.showToast(this.capsulesPersisted ? '灵感胶囊已封存至本机' : '本机保存失败，文字仍在输入框中');
       });
     }
 
@@ -434,7 +395,7 @@ export class RitualDrawersController {
     if (downloadPostcardBtn) {
       downloadPostcardBtn.addEventListener('click', () => {
         const q = postcardQuoteInput ? postcardQuoteInput.value.trim() : undefined;
-        const result = this.generatePostcard({ quote: q });
+        const result = this.latestPostcard || this.generatePostcard({ quote: q });
         downloadSonicPostcard(result);
         this.showToast('典藏声音明信片 (.png) 已生成下载');
       });
@@ -443,6 +404,7 @@ export class RitualDrawersController {
       postcardModal.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
+          e.stopPropagation();
           this.closePostcardModal();
         }
       });
@@ -492,12 +454,14 @@ export class RitualDrawersController {
 
   openDrawer(rawId, { fromMobileExclusion = false } = {}) {
     const normalized = rawId && DRAWER_ID_ALIASES[rawId] ? DRAWER_ID_ALIASES[rawId] : null;
+    const previous = this.activeDrawerId;
     this.activeDrawerId = normalized;
 
     for (const id of ALL_DRAWER_IDS) {
       const el = document.getElementById(id);
       const isOpen = id === normalized;
       if (el) {
+        el.inert = !isOpen;
         el.setAttribute('data-open', String(isOpen));
         el.setAttribute('aria-hidden', String(!isOpen));
       }
@@ -538,7 +502,7 @@ export class RitualDrawersController {
     }
 
     if (normalized === 'mixerDrawer' && this.spatialRadar) {
-      this.spatialRadar.render(performance.now(), this.audioEngine.getChannelStates(), this.audioEngine.getAudioReactiveState());
+      this.spatialRadar.render(performance.now(), this.audioEngine.getState().channels, this.audioEngine.getAudioReactiveState());
     }
     if (normalized === 'statsDrawer') {
       this.renderStatsAndSavedMixes();
@@ -548,6 +512,11 @@ export class RitualDrawersController {
       this.onDrawerOpenChange(normalized);
     }
 
+    if (normalized && previous !== normalized) {
+      document.querySelector('#' + normalized + ' .drawer-close-btn')?.focus({ preventScroll: true });
+    } else if (previous && !normalized && !fromMobileExclusion) {
+      document.querySelector('[data-drawer="' + previous + '"]')?.focus({ preventScroll: true });
+    }
     return this.activeDrawerId;
   }
 
@@ -574,7 +543,9 @@ export class RitualDrawersController {
       const slider = document.getElementById(`faderSlider-${ch.id}`);
       const valOut = document.getElementById(`faderVal-${ch.id}`);
       const tile = document.querySelector(`[data-channel-tile="${ch.id}"]`);
-      if (slider && document.activeElement !== slider) {
+      tile?.querySelector('button')?.setAttribute('aria-pressed', String(chSt.muted));
+      if (slider) {
+        slider.style.setProperty('--fill', pct + '%');
         slider.value = String(pct);
       }
       if (valOut) {
@@ -596,7 +567,8 @@ export class RitualDrawersController {
     const pianoSlider = document.getElementById('pianoLevelSlider');
     const pianoVal = document.getElementById('pianoLevelVal');
     const pianoPct = Math.round((st.composerLevel ?? 0.65) * 100);
-    if (pianoSlider && document.activeElement !== pianoSlider) {
+    if (pianoSlider) {
+      pianoSlider.style.setProperty('--fill', pianoPct + '%');
       pianoSlider.value = String(pianoPct);
     }
     if (pianoVal) pianoVal.textContent = `${pianoPct}%`;
@@ -627,8 +599,9 @@ export class RitualDrawersController {
       pinned: false,
       timestamp: formatShortClock(new Date()),
     };
+    this.capsulesPersisted = safeWriteStorage(CAPSULES_STORAGE_KEY, [item, ...this.capsules]);
+    if (!this.capsulesPersisted) return null;
     this.capsules.unshift(item);
-    safeWriteStorage(CAPSULES_STORAGE_KEY, this.capsules);
     this.renderCapsules();
     this.renderFitnessRings();
     return item;
@@ -637,14 +610,16 @@ export class RitualDrawersController {
   togglePinCapsule(id) {
     const hit = this.capsules.find((c) => c.id === id);
     if (!hit) return;
-    hit.pinned = !hit.pinned;
-    safeWriteStorage(CAPSULES_STORAGE_KEY, this.capsules);
+    const next = this.capsules.map(c => c === hit ? { ...hit, pinned: !hit.pinned } : c);
+    if (!safeWriteStorage(CAPSULES_STORAGE_KEY, next)) return this.showToast('本机保存失败，置顶状态未变');
+    this.capsules = next;
     this.renderCapsules();
   }
 
   deleteCapsule(id) {
-    this.capsules = this.capsules.filter((c) => c.id !== id);
-    safeWriteStorage(CAPSULES_STORAGE_KEY, this.capsules);
+    const next = this.capsules.filter(c => c.id !== id);
+    if (!safeWriteStorage(CAPSULES_STORAGE_KEY, next)) return this.showToast('本机保存失败，灵感仍保留');
+    this.capsules = next;
     this.renderCapsules();
     this.renderFitnessRings();
   }
@@ -661,6 +636,7 @@ export class RitualDrawersController {
 
     const ordered = [...this.capsules].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
 
+    if (!ordered.length) listEl.textContent = '还没有胶囊。写下第一句，留给以后的自己。';
     for (const cap of ordered) {
       const card = document.createElement('article');
       card.className = 'capsule-card';
@@ -723,7 +699,7 @@ export class RitualDrawersController {
       delBtn.type = 'button';
       delBtn.className = 'mini-act-btn';
       delBtn.textContent = '移除';
-      delBtn.addEventListener('click', () => this.deleteCapsule(cap.id));
+      confirmRemoval(delBtn, () => this.deleteCapsule(cap.id));
 
       btns.append(pinBtn, postBtn, delBtn);
       foot.append(timeEl, btns);
@@ -735,22 +711,17 @@ export class RitualDrawersController {
   recordCompletedFocusSession(minutes, worldId) {
     const mins = Math.max(1, Math.round(Number(minutes) || 25));
     const scene = getWorldScene(worldId || this.getWorldId());
-    this.stats.todayMinutes = (Number(this.stats.todayMinutes) || 0) + mins;
-    this.stats.completedSessions = (Number(this.stats.completedSessions) || 0) + 1;
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
-    this.stats.history.unshift({
+    this.stats = addSession(this.stats, {
       id: `sess-${Date.now().toString(36)}`,
       worldTitle: scene.shortTitle,
       minutes: mins,
       label: mins >= 40 ? '深度潜航' : mins <= 18 ? '静心小憩' : '专注心流',
       time: `今日 ${hh}:${mm}`,
     });
-    if (this.stats.history.length > 12) {
-      this.stats.history.length = 12;
-    }
-    safeWriteStorage(STATS_STORAGE_KEY, this.stats);
+    this.statsPersisted = safeWriteStorage(STATS_STORAGE_KEY, this.stats);
     this.renderStatsAndSavedMixes();
   }
 
@@ -776,8 +747,8 @@ export class RitualDrawersController {
     const outerR = Math.min(cssW, cssH) * 0.41;
     const innerR = Math.min(cssW, cssH) * 0.28;
 
-    const focusRatio = clamp((this.stats.todayMinutes || 0) / Math.max(15, this.stats.goalMinutes || 90), 0.04, 1);
-    const ritualRatio = clamp(((this.stats.completedSessions || 0) + this.capsules.length * 0.5) / 5, 0.08, 1);
+    const focusRatio = clamp((this.stats.todayMinutes || 0) / Math.max(15, this.stats.goalMinutes || 90), 0, 1);
+    const ritualRatio = clamp((this.stats.completedSessions || 0) / 5, 0, 1);
 
     ctx.save();
     ctx.scale(dpr, dpr);
@@ -791,7 +762,7 @@ export class RitualDrawersController {
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(cx, cy, outerR, -Math.PI * 0.5, -Math.PI * 0.5 + focusRatio * Math.PI * 2);
+    if (focusRatio) ctx.arc(cx, cy, outerR, -Math.PI * 0.5, -Math.PI * 0.5 + focusRatio * Math.PI * 2);
     ctx.strokeStyle = isMist ? '#085850' : '#4eead0';
     ctx.lineWidth = 9;
     ctx.lineCap = 'round';
@@ -805,7 +776,7 @@ export class RitualDrawersController {
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(cx, cy, innerR, -Math.PI * 0.5, -Math.PI * 0.5 + ritualRatio * Math.PI * 2);
+    if (ritualRatio) ctx.arc(cx, cy, innerR, -Math.PI * 0.5, -Math.PI * 0.5 + ritualRatio * Math.PI * 2);
     ctx.strokeStyle = isMist ? '#b45309' : '#fcd34d';
     ctx.lineWidth = 8;
     ctx.lineCap = 'round';
@@ -875,11 +846,7 @@ export class RitualDrawersController {
           loadBtn.className = 'mini-act-btn';
           loadBtn.textContent = '载入';
           loadBtn.addEventListener('click', () => {
-            this.audioEngine.loadCustomMix(mix.id, { durationSec: 1.2 });
-            if (this.spatialRadar) {
-              this.spatialRadar.syncFromAudioState(this.audioEngine.getChannelStates(), true);
-            }
-            this.syncAudioControls();
+            this.onLoadMix(mix.id);
             this.showToast(`已载入混音「${mix.name}」`);
           });
 
@@ -887,8 +854,9 @@ export class RitualDrawersController {
           delBtn.type = 'button';
           delBtn.className = 'mini-act-btn';
           delBtn.textContent = '删除';
-          delBtn.addEventListener('click', () => {
+          confirmRemoval(delBtn, () => {
             this.audioEngine.deleteCustomMix(mix.id);
+            if (!this.audioEngine.mixesPersisted) this.showToast('本机未保存改动，刷新后收藏可能恢复');
             this.renderStatsAndSavedMixes();
           });
 
@@ -903,6 +871,7 @@ export class RitualDrawersController {
     const histHost = document.getElementById('sessionHistoryList');
     if (histHost) {
       histHost.innerHTML = '';
+      if (!this.stats.history.length) histHost.textContent = '完成一次计时后，这里会记录时长。';
       for (const item of this.stats.history.slice(0, 5)) {
         const row = document.createElement('div');
         row.className = 'saved-row';
@@ -916,7 +885,8 @@ export class RitualDrawersController {
 
         const sub = document.createElement('div');
         sub.className = 'saved-row-sub tabular-nums';
-        sub.textContent = item.time;
+        sub.textContent = item.day === this.stats.day ? item.time
+          : (item.day || '早期记录') + ' ' + item.time.replace(/^今日 /, '');
 
         info.append(title, sub);
 
@@ -935,12 +905,11 @@ export class RitualDrawersController {
     this.flushStardustFrame();
     const worldId = overrides.worldId || this.getWorldId();
     const theme = overrides.theme || this.getTheme();
-    const featured = this.getFeaturedCapsule();
     const quoteInput = document.getElementById('postcardQuoteInput');
     const quote = overrides.quote !== undefined && overrides.quote !== ''
       ? overrides.quote
-      : (quoteInput && quoteInput.value.trim()) || (featured && featured.text) || '在雨声与微光交汇的间隙，让思绪回到此刻的呼吸。';
-    const moodTag = overrides.moodTag || (featured && featured.mood) || '澄明时刻';
+      : (quoteInput && quoteInput.value.trim()) || '在雨声与微光交汇的间隙，让思绪回到此刻的呼吸。';
+    const moodTag = overrides.moodTag || '澄明时刻';
 
     const audioState = this.audioEngine ? this.audioEngine.getState() : {};
     const moodMeta = COMPOSER_MOOD_MAP[audioState.composerMood] || COMPOSER_MOOD_MAP.zen;
@@ -977,8 +946,7 @@ export class RitualDrawersController {
     this._lastModalTrigger = triggerEl || document.activeElement;
 
     const quoteInput = document.getElementById('postcardQuoteInput');
-    const featured = this.getFeaturedCapsule();
-    const seedQuote = overrides.quote || (featured && featured.text) || '在雨声与微光交汇的间隙，让思绪回到此刻的呼吸。';
+    const seedQuote = overrides.quote || '在雨声与微光交汇的间隙，让思绪回到此刻的呼吸。';
     if (quoteInput) {
       quoteInput.value = seedQuote;
     }

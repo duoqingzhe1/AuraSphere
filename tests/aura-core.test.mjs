@@ -717,3 +717,25 @@ test('SpatialAudioEngine integrates Harmonia live plucking while paused/playing 
   assert.equal(engine.isPlaying, false);
   engine.dispose();
 });
+
+test('timer chime uses the live master once while the soundscape is paused, including mute and sleep', () => {
+  const engine = new SpatialAudioEngine({ audioContextFactory: () => createMockAudioContext(44100) });
+  engine.init();
+  engine.setMasterVolume(0.8);
+  engine.setSleepVolumeMultiplier(0.25);
+  const chime = engine.playCompletionBowl({ gain: 0.42 });
+  assert.equal(chime.played, true);
+  assert.equal(engine.isPlaying, false);
+  assert.equal(engine._ambientDryGate.gain.value, 0);
+  assert.equal(engine._ambientWetGate.gain.value, 0);
+  assert.equal(chime.gain, 0.42);
+  assert.equal(engine._masterGain.gain.value, 0.2);
+  engine.setMasterVolume(0);
+  assert.equal(engine._masterGain.gain.value, 0);
+  engine.playCompletionBowl();
+  assert.equal(engine._masterGain.gain.value, 0);
+  engine.setSleepVolumeMultiplier(0);
+  engine.setMasterVolume(1);
+  assert.equal(engine._masterGain.gain.value, 0);
+  engine.dispose();
+});

@@ -311,7 +311,7 @@ export function exponentialCrossfadeCurve(progress01) {
  */
 export function interpolateMixRecipes(fromMix, toMix, progress01) {
   const w = exponentialCrossfadeCurve(progress01);
-  const lerp = (a, b) => a + (b - a) * w;
+  const lerp = (a, b) => w === 1 ? b : a + (b - a) * w;
 
   const channels = {};
   for (const id of SOUND_CHANNEL_IDS) {
@@ -417,10 +417,11 @@ function readStorageMixes(fallbackList) {
 
 function writeStorageMixes(list) {
   const store = getBrowserStorage();
-  if (!store) return;
+  if (!store) return false;
   try {
     store.setItem(CUSTOM_MIX_STORAGE_KEY, JSON.stringify(list));
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 export class SpatialAudioEngine {
@@ -447,8 +448,8 @@ export class SpatialAudioEngine {
     // Harmonia 8-string spatial instrument state
     this._harmoniaVoice = HARMONIA_VOICE_MAP[harmoniaVoice] ? harmoniaVoice : 'crystal-harp';
     this._harmoniaOctaveShift = 0;
-    this._harmoniaAwake = false;
-    this._harmoniaActiveUntilMs = 0;
+    this._instrumentAwake = false;
+    this._instrumentActiveUntilMs = 0;
     this._lastHarmoniaEvent = null;
 
     this._channels = {};
@@ -580,7 +581,7 @@ export class SpatialAudioEngine {
 
     this._masterGain = ctx.createGain();
     this._masterGain.gain.value =
-      this._playing || this._harmoniaAwake ? this._getEffectiveMasterGain() : 0;
+      this._playing || this._instrumentAwake ? this._getEffectiveMasterGain() : 0;
 
     // Transparent sanctuary mastering limiter preventing clipping
     if (typeof ctx.createDynamicsCompressor === 'function') {
@@ -671,7 +672,9 @@ export class SpatialAudioEngine {
   }
 
   init() {
-    return Boolean(this._resolveAudioContext());
+    const ctx = this._resolveAudioContext();
+    if (ctx?.state === 'suspended') ctx.resume?.()?.catch?.(() => {});
+    return Boolean(ctx);
   }
 
   play() {
@@ -714,8 +717,8 @@ export class SpatialAudioEngine {
 
   pause() {
     this._playing = false;
-    this._harmoniaAwake = false;
-    this._harmoniaActiveUntilMs = 0;
+    this._instrumentAwake = false;
+    this._instrumentActiveUntilMs = 0;
     if (this._ctx) {
       if (this._ambientDryGate) {
         this._ambientDryGate.gain.setTargetAtTime(0, this._ctx.currentTime, 0.12);
@@ -742,7 +745,7 @@ export class SpatialAudioEngine {
 
   setMasterVolume(volume, rampSec = 0.08) {
     this._masterVolume = clamp(volume, 0, 1);
-    if (this._ctx && this._masterGain && (this._playing || this._harmoniaAwake)) {
+    if (this._ctx && this._masterGain && (this._playing || this._instrumentAwake)) {
       this._masterGain.gain.setTargetAtTime(
         this._getEffectiveMasterGain(),
         this._ctx.currentTime,
@@ -763,7 +766,7 @@ export class SpatialAudioEngine {
    */
   setSleepVolumeMultiplier(multiplier, rampSec = 0.12) {
     this._sleepMultiplier = clamp(multiplier, 0, 1);
-    if (this._ctx && this._masterGain && (this._playing || this._harmoniaAwake)) {
+    if (this._ctx && this._masterGain && (this._playing || this._instrumentAwake)) {
       this._masterGain.gain.setTargetAtTime(
         this._getEffectiveMasterGain(),
         this._ctx.currentTime,
@@ -813,27 +816,11 @@ export class SpatialAudioEngine {
     };
   }
 
-  /**
-   * Plucks one of the 8 Harmonia spatial strings (0..7 or 'a'..'k' / 'A'..'K').
-   * Automatically wakes the WebAudio context and routes the pluck into Sanctuary Reverb
-   * while keeping ambient nature beds peacefully muted when _playing is false.
-   */
-  triggerHarmoniaString(
-    indexOrKey,
-    {
-      velocity = 0.72,
-      octaveShift = this._harmoniaOctaveShift,
-      voice = null,
-      normY = null,
-    } = {}
-  ) {
-    const stringIndex = resolveHarmoniaStringIndex(indexOrKey);
-    if (stringIndex < 0) return null;
-
-    const ctx = this._resolveAudioContext();
-    const wasSilentIdle = !this._playing && !this._harmoniaAwake;
-    this._harmoniaAwake = true;
-    this._harmoniaActiveUntilMs = performance.now() + 2600;
+  // Both the pad and the focus chime use the master bus, even with the soundscape off.
+  _wakeInstrument(ctx, durationMs) {
+    const wasSilentIdle = !this._playing && !this._instrumentAwake;
+    this._instrumentAwake = true;
+    this._instrumentActiveUntilMs = Math.max(this._instrumentActiveUntilMs, performance.now() + durationMs);
 
     if (ctx) {
       if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
@@ -855,6 +842,27 @@ export class SpatialAudioEngine {
         }
       }
     }
+  }
+
+  /**
+   * Plucks one of the 8 Harmonia spatial strings (0..7 or 'a'..'k' / 'A'..'K').
+   * Automatically wakes the WebAudio context and routes the pluck into Sanctuary Reverb
+   * while keeping ambient nature beds peacefully muted when _playing is false.
+   */
+  triggerHarmoniaString(
+    indexOrKey,
+    {
+      velocity = 0.72,
+      octaveShift = this._harmoniaOctaveShift,
+      voice = null,
+      normY = null,
+    } = {}
+  ) {
+    const stringIndex = resolveHarmoniaStringIndex(indexOrKey);
+    if (stringIndex < 0) return null;
+
+    const ctx = this._resolveAudioContext();
+    this._wakeInstrument(ctx, 2600);
 
     const harmony = this.composer.getHarmonyContext(octaveShift);
     const stringSpec = harmony.strings[stringIndex];
@@ -924,13 +932,20 @@ export class SpatialAudioEngine {
   setChannelState(channelId, partial = {}, rampSec = 0.08) {
     const ch = this._channels[channelId];
     if (!ch) return null;
-    this._cancelActiveCrossfade();
-
     if (partial.level !== undefined) ch.level = clamp(partial.level, 0, 1);
     if (partial.x !== undefined) ch.x = clamp(partial.x, -1, 1);
     if (partial.y !== undefined) ch.y = clamp(partial.y, 0, 1);
     if (partial.muted !== undefined) ch.muted = Boolean(partial.muted);
     if (partial.solo !== undefined) ch.solo = Boolean(partial.solo);
+    // An edit during a transition pins this control, leaving other tracks in motion.
+    if (this._crossfade) {
+      for (const key of ['level', 'x', 'y', 'muted', 'solo']) {
+        if (partial[key] === undefined) continue;
+        for (const end of [this._crossfade.fromSnap, this._crossfade.toSnap]) {
+          end.channels[channelId][key] = ch[key];
+        }
+      }
+    }
 
     this._syncAllChannelsToAudio(rampSec);
     this._emitChange();
@@ -957,26 +972,36 @@ export class SpatialAudioEngine {
     return this.setChannelState(channelId, { solo: !ch.solo });
   }
 
+  _keepDuringFade(key, value) {
+    if (!this._crossfade) return;
+    this._crossfade.fromSnap[key] = value;
+    this._crossfade.toSnap[key] = value;
+  }
+
   setComposerMood(mood) {
     const next = this.composer.setMood(mood);
+    this._keepDuringFade('composerMood', this.composer.mood);
     this._emitChange();
     return next;
   }
 
   setComposerLevel(level) {
     const next = this.composer.setLevel(level);
+    this._keepDuringFade('composerLevel', this.composer.level);
     this._emitChange();
     return next;
   }
 
   setBinauralMode(mode) {
     const next = this.composer.setBinauralMode(mode);
+    this._keepDuringFade('binauralMode', this.composer.binauralMode);
     this._emitChange();
     return next;
   }
 
   setBinauralLevel(level) {
     const next = this.composer.setBinauralLevel(level);
+    this._keepDuringFade('binauralLevel', this.composer.binauralLevel);
     this._emitChange();
     return next;
   }
@@ -1101,12 +1126,14 @@ export class SpatialAudioEngine {
    * Triggers a warm multi-inharmonic modal singing-bowl chime for Focus Timer or Breathing rituals.
    */
   playCompletionBowl(options = {}) {
-    const ctx = this._playing ? this._resolveAudioContext() : this._ctx;
+    const ctx = this._resolveAudioContext();
+    const durationSec = clamp(options.durationSec ?? 5.2, 1.2, 8);
+    if (ctx) this._wakeInstrument(ctx, durationSec * 1000);
     return playCompletionBowl(ctx, this._dryBus || (ctx && ctx.destination) || null, {
       baseFreq: options.baseFreq ?? 256,
-      gain: clamp((options.gain ?? 0.44) * this._getEffectiveMasterGain(), 0, 0.9),
+      gain: clamp(options.gain ?? 0.44, 0, 0.9),
       pan: options.pan ?? 0,
-      durationSec: options.durationSec ?? 5.2,
+      durationSec,
       wetDestination: this._wetInput || null,
     });
   }
@@ -1151,7 +1178,7 @@ export class SpatialAudioEngine {
     let rawHigh = 0;
     let liveDetected = false;
 
-    const liveGate = this._playing || nowMs < this._harmoniaActiveUntilMs;
+    const liveGate = this._playing || nowMs < this._instrumentActiveUntilMs;
     if (liveGate && this._analyser && this._ctx && this._ctx.state === 'running') {
       this._analyser.getByteFrequencyData(this._freqBins);
       this._analyser.getByteTimeDomainData(this._timeBins);
@@ -1295,7 +1322,7 @@ export class SpatialAudioEngine {
       24
     );
     this._memoryMixes = [...this._customMixes];
-    writeStorageMixes(this._customMixes);
+    this.mixesPersisted = writeStorageMixes(this._customMixes);
     this._emitChange();
     return serialized;
   }
@@ -1322,7 +1349,7 @@ export class SpatialAudioEngine {
     const fromSnap = this._captureCurrentMixSnapshot();
     const startMs = performance.now();
     const durMs = durationSec * 1000;
-    this._crossfade = { fromSnap, toSnap: target, startMs, durMs };
+    this._crossfade = { fromSnap, toSnap: structuredClone(target), startMs, durMs };
     this.composer.setMood(target.composerMood);
     this.composer.setBinauralMode(target.binauralMode);
     this._crossfadeTimer = setInterval(() => this.stepCrossfade(performance.now()), 40);
@@ -1334,7 +1361,7 @@ export class SpatialAudioEngine {
     const before = this._customMixes.length;
     this._customMixes = this._customMixes.filter((m) => m.id !== mixId);
     this._memoryMixes = [...this._customMixes];
-    writeStorageMixes(this._customMixes);
+    this.mixesPersisted = writeStorageMixes(this._customMixes);
     if (this._customMixes.length !== before) {
       this._emitChange();
       return true;
@@ -1352,7 +1379,7 @@ export class SpatialAudioEngine {
     if (saveToLibrary) {
       this._customMixes = [mix, ...this._customMixes.filter((m) => m.id !== mix.id)].slice(0, 24);
       this._memoryMixes = [...this._customMixes];
-      writeStorageMixes(this._customMixes);
+      this.mixesPersisted = writeStorageMixes(this._customMixes);
     }
     this.loadCustomMix(mix, { immediate });
     return mix;

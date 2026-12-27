@@ -1,7 +1,7 @@
 /**
- * Purpose: Headless Edge 2x Retina E2E, Spatial Instrument/Circadian/Sleep Functional & 24-Point Consumer Design Audit Suite for AuraSphere 2.0.0
+ * Purpose: Headless Edge 2x Retina E2E, Spatial Instrument/Circadian/Sleep Functional & 24-Point Consumer Design Audit Suite for AuraSphere 2.1.0
  * Input: Single-file offline bundle `dist/index.html` loaded strictly via `file://` protocol
- * Output: Structured JSON audit report + 12 high-DPI (deviceScaleFactor=2) Retina PNG screenshots
+ * Output: Structured JSON audit report + 19 high-DPI (deviceScaleFactor=2) Retina PNG screenshots
  * Run: `node qc/aurasphere-e2e.cjs [path/to/dist/index.html]`
  * Dependencies: Local Playwright core + system Microsoft Edge (`msedge.exe`), zero external network requests
  */
@@ -18,60 +18,10 @@ const targetPath = path.resolve(targetArg);
 const targetUrl = /^https?:\/\//i.test(targetArg) ? targetArg : pathToFileURL(targetPath).href;
 const shotDir = process.env.AURASPHERE_SHOT_DIR
   ? path.resolve(process.env.AURASPHERE_SHOT_DIR)
-  : path.resolve(ROOT, 'qc', 'screenshots_v2');
+  : path.resolve(ROOT, 'qc', 'screenshots_v3', String(Date.now()));
 
-const BANNED_DEFENSIVE_PATTERN =
-  '\\u9057\\u61be\\u7684\\u662f|\\u4ec5|\\u53ea\\u662f|\\u6548\\u679c\\u6709\\u9650|\\u521d\\u6b65|\\u6709\\u5f85\\u8fdb\\u4e00\\u6b65\\u7814\\u7a76|\\u4e0d\\u96be\\u770b\\u51fa|\\u67d0\\u79cd\\u7a0b\\u5ea6\\u4e0a|\\u4f60\\u53ef\\u80fd\\u4f1a\\u95ee|\\u9700\\u8981\\u6307\\u51fa\\u7684\\u662f|\\u4f17\\u6240\\u5468\\u77e5|\\u4e0d\\u80fd\\u6392\\u9664';
-
-const BANNED_DOMAIN_PATTERN =
-  '\\u79d1\\u7814|\\u5316\\u5b66|\\u5b9e\\u9a8c|\\u9ad8\\u5206\\u5b50|\\u5171\\u6df7|\\u70e7\\u8680|\\u76f8\\u7574|\\u6c27\\u4e59\\u7094|\\u7845\\u6a61\\u80f6|\\u78b3\\u7ea4\\u7ef4|\\u786b\\u5316|\\u5bc6\\u70bc|\\u5f00\\u9898|\\u6587\\u732e|\\u8bba\\u6587|\\u5ba1\\u7a3f|\\u8bfe\\u9898\\u7ec4|\\u5b9e\\u9a8c\\u5ba4|\\u805a\\u5408\\u7269|\\u5f39\\u6027\\u4f53|\\u70ed\\u89e3|\\u9676\\u74f7\\u5316|\\u0063\\u0061\\u0068\\u006e\\u002d\\u0068\\u0069\\u006c\\u006c\\u0069\\u0061\\u0072\\u0064|\\u0066\\u006c\\u006f\\u0072\\u0079\\u002d\\u0068\\u0075\\u0067\\u0067\\u0069\\u006e\\u0073|\\b\\u0065\\u0070\\u0064\\u006d\\b|\\b\\u0070\\u0076\\u006d\\u0071\\b|\\b\\u0070\\u006f\\u0073\\u0073\\b|\\u0061\\u0062\\u006c\\u0061\\u0074\\u0069\\u006f\\u006e|\\u0070\\u006f\\u006c\\u0079\\u006d\\u0065\\u0072|\\u0076\\u0075\\u006c\\u0063\\u0061\\u006e\\u0069\\u007a';
-
-const BANNED_DEFENSIVE_RE = new RegExp(BANNED_DEFENSIVE_PATTERN, 'g');
-const BANNED_DOMAIN_RE = new RegExp(BANNED_DOMAIN_PATTERN, 'gi');
-
-function collectTextFiles(dirPath, out = []) {
-  if (!fs.existsSync(dirPath)) return out;
-  for (const ent of fs.readdirSync(dirPath, { withFileTypes: true })) {
-    const full = path.join(dirPath, ent.name);
-    if (ent.isDirectory()) {
-      collectTextFiles(full, out);
-    } else if (/\.(mjs|cjs|js|css|html|md|json)$/i.test(ent.name)) {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
-function auditRepositoryFileHygiene(bundlePath) {
-  const filesToScan = [
-    ...collectTextFiles(path.join(ROOT, 'src')),
-    ...collectTextFiles(path.join(ROOT, 'docs')),
-    bundlePath
-  ];
-
-  for (const filePath of filesToScan) {
-    const rel = path.relative(ROOT, filePath);
-    const raw = fs.readFileSync(filePath, 'utf8');
-
-    assert.equal(raw.includes('\r'), false, `${rel} must use strict LF (CR = 0)`);
-
-    if (!/\.md$/i.test(filePath)) {
-      assert.equal(
-        /transition\s*:\s*all\b/i.test(raw),
-        false,
-        `Gate A10 violation in ${rel}: must contain 0 transition: all`
-      );
-    }
-
-    const defHits = raw.match(BANNED_DEFENSIVE_RE) || [];
-    assert.deepEqual(defHits, [], `${rel} hit banned defensive words: ${defHits.join(', ')}`);
-
-    const domHits = raw.match(BANNED_DOMAIN_RE) || [];
-    assert.deepEqual(domHits, [], `Gate A20 violation in ${rel}: hit banned non-consumer domain words: ${domHits.join(', ')}`);
-  }
-
-  return filesToScan.length;
-}
+const { auditRepositoryFileHygiene, BANNED_DEFENSIVE_PATTERN, BANNED_DOMAIN_PATTERN } =
+  require('./verify-public.cjs');
 
 function loadPlaywright() {
   const candidates = [
@@ -91,10 +41,8 @@ function loadPlaywright() {
 function resolveEdgePath() {
   if (process.env.EDGE_PATH && fs.existsSync(process.env.EDGE_PATH)) return process.env.EDGE_PATH;
   if (process.platform === 'win32') {
-    const candidates = [
-      'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-      'C:/Program Files/Microsoft/Edge/Application/msedge.exe'
-    ];
+    const candidates = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]
+      .filter(Boolean).map(base => path.join(base, 'Microsoft', 'Edge', 'Application', 'msedge.exe'));
     for (const p of candidates) {
       if (fs.existsSync(p)) return p;
     }
@@ -264,7 +212,8 @@ async function auditConsumerOpticalGates(page, themeName) {
     function effectiveBgOverBackdrop(el, shaderRgb) {
       const chain = [];
       let cur = el;
-      while (cur && cur.nodeType === 1) {
+      // The opaque document background is behind the full-bleed canvas.
+      while (cur && cur !== document.body && cur.nodeType === 1) {
         const bg = parseRgba(getComputedStyle(cur).backgroundColor);
         if (bg && bg.a > 0) chain.unshift(bg);
         cur = cur.parentElement;
@@ -370,11 +319,8 @@ async function auditConsumerOpticalGates(page, themeName) {
   const filesAudited = auditRepositoryFileHygiene(targetPath);
 
   fs.mkdirSync(shotDir, { recursive: true });
-  for (const oldFile of fs.readdirSync(shotDir)) {
-    if (oldFile.endsWith('.png')) {
-      fs.unlinkSync(path.join(shotDir, oldFile));
-    }
-  }
+  assert.ok(!fs.readdirSync(shotDir).some(f => f.endsWith('.png')),
+    'Use a fresh AURASPHERE_SHOT_DIR to preserve existing screenshots.');
 
   const { chromium } = loadPlaywright();
   const executablePath = resolveEdgePath();
@@ -408,8 +354,11 @@ async function auditConsumerOpticalGates(page, themeName) {
     // 1. Cold Boot Speed, Gate A01 (>= 79% Unobstructed Canvas), Stardust Mouse Sweep & Shot 01
     const bootT0 = Date.now();
     await page.goto(targetUrl);
-    await page.waitForFunction(() => Boolean(window.__AURASPHERE__ && window.__AURASPHERE__.version === '2.0.0' && window.__AURASPHERE__.getState().worldEngine));
+    await page.waitForFunction(() => Boolean(window.__AURASPHERE__ && window.__AURASPHERE__.version === '2.1.0' && window.__AURASPHERE__.getState().worldEngine));
     const bootMs = Date.now() - bootT0;
+    const engine = await page.evaluate(() => window.__AURASPHERE__.getState().worldEngine);
+    assert.equal(engine.backend, 'webgl2');
+    assert.ok(engine.shaderMs < 1000, 'Initial WebGL2 compile and link: ' + engine.shaderMs + ' ms (budget < 1000 ms)');
     assert.ok(bootMs < 4500, `Boot + WebGL2 shader compile took too long: ${bootMs}ms (must be < 4500ms)`);
 
     await page.evaluate(() => (document.fonts ? document.fonts.ready : Promise.resolve()));
@@ -709,8 +658,10 @@ async function auditConsumerOpticalGates(page, themeName) {
 
     // Advance sleep ritual halfway (900s = 15m) and verify exponential audio & brightness decay + Shot 07
     const sleepMid = await page.evaluate(() => {
-      window.__AURASPHERE__.advanceSleepForTest(900);
-      return window.__AURASPHERE__.getState();
+      const api = window.__AURASPHERE__;
+      // Account for time spent rendering the preceding Retina snapshot.
+      api.advanceSleepForTest(900 - api.getState().sleepRitual.elapsedSec);
+      return { ...api.getState(), quickLabel: document.getElementById('sleepQuickLabel').textContent };
     });
     assert.ok(
       sleepMid.sleepRitual.audioMultiplier < 0.35 && sleepMid.sleepRitual.audioMultiplier > 0.01,
@@ -721,7 +672,7 @@ async function auditConsumerOpticalGates(page, themeName) {
       `Mid-sleep brightnessMultiplier out of exponential range: ${sleepMid.sleepRitual.brightnessMultiplier}`
     );
     assert.equal(sleepMid.masterVolume, 0.78, 'Sleep fade must not overwrite user masterVolume setting');
-    assert.equal(await page.textContent('#sleepQuickLabel'), '15:00');
+    assert.equal(sleepMid.quickLabel, '15:00');
 
     await page.waitForTimeout(160);
     await hideToast(page);
@@ -1020,12 +971,16 @@ async function auditConsumerOpticalGates(page, themeName) {
     assert.equal(reducedStardust.reducedMotion, true);
     assert.equal(reducedStardust.activeParticles, 0, 'Gate A23: prefers-reduced-motion must halt stardust particle emission');
 
+    const studio = await require('./studio-checks.cjs')(page, targetUrl, shotDir,
+      assertZeroOverflowAndSpatialBounds, auditConsumerOpticalGates);
+
     assert.deepEqual(externalRequests, [], `Unexpected external network calls: ${externalRequests.join(', ')}`);
     assert.deepEqual(errors, [], `Console/Page errors: ${errors.join(' | ')}`);
 
     const shots = fs.readdirSync(shotDir).filter((f) => f.endsWith('.png')).sort();
-    assert.equal(shots.length, 12, `Expected 12 Retina screenshots, got ${shots.length}: ${shots.join(', ')}`);
+    assert.equal(shots.filter(f => !f.startsWith('studio_')).length, 12, `Expected 12 Retina screenshots, got ${shots.length}: ${shots.join(', ')}`);
 
+    assert.equal(shots.length, 19);
     const shotMeta = shots.map((file) => {
       const buf = fs.readFileSync(path.join(shotDir, file));
       const dims = readPngDimensions(buf);
@@ -1037,9 +992,11 @@ async function auditConsumerOpticalGates(page, themeName) {
         {
           ok: true,
           app: 'AuraSphere',
-          version: '2.0.0',
+          version: '2.1.0',
           filesAudited,
+          studio,
           bootMs,
+          shaderMs: engine.shaderMs,
           livingWorldUnobstructedPct: obsidianAudit.livingWorldUnobstructedPct,
           obsidianContrasts: obsidianAudit.contrasts,
           mistContrasts: mistAudit.contrasts,

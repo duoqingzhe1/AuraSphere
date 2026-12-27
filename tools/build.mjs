@@ -127,6 +127,7 @@ const jsResult = await build({
   legalComments: 'none',
   define: {
     __AURASPHERE_VERSION__: JSON.stringify(pkg.version),
+    __AURASPHERE_HOME__: JSON.stringify(pkg.homepage),
   },
 });
 

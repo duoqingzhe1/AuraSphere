@@ -4,6 +4,7 @@
  * 24h circadian sky presets, 15/30/60m exponential sleep fade-out ritual, and 1-press Escape dismissal.
  */
 
+import { syncSurfaces } from './surfaces.mjs';
 import { BINAURAL_MODES, COMPOSER_MOODS } from '../audio/generative-composer.mjs';
 import { HARMONIA_VOICES } from '../audio/harmonia-instrument.mjs';
 import { BREATH_PATTERNS } from '../worlds/breathing-geometry.mjs';
@@ -244,6 +245,25 @@ export class SpotlightZenController {
         run: () => this.onOpenDrawer && this.onOpenDrawer('mixerDrawer'),
       },
       {
+        id: 'act-share',
+        icon: 'mix',
+        title: '分享或载入混音配方',
+        category: '混音星图',
+        keywords: 'recipe share link 配方 离线码 分享 导入 链接',
+        run: () => {
+          this.onOpenDrawer('mixerDrawer');
+          document.getElementById('shareMixBtn').click();
+        },
+      },
+      {
+        id: 'act-stats',
+        icon: 'world',
+        title: '查看今日心流与收藏',
+        category: '空间抽屉',
+        keywords: 'stats history 今日 心流 收藏',
+        run: () => this.onOpenDrawer('statsDrawer'),
+      },
+      {
         id: 'act-drawer-journal',
         icon: 'postcard',
         title: '展开本地灵感胶囊手札',
@@ -282,6 +302,7 @@ export class SpotlightZenController {
 
   _bindEvents() {
     const cmdBtn = document.getElementById('cmdBtn');
+    document.getElementById('closeCmdBtn').addEventListener('click', () => this.closeSpotlight());
     const zenBtn = document.getElementById('zenBtn');
     const zenExitBtn = document.getElementById('zenExitBtn');
 
@@ -305,6 +326,7 @@ export class SpotlightZenController {
       });
 
       this.input.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
@@ -348,6 +370,7 @@ export class SpotlightZenController {
 
     // Global keyboard shortcuts: Cmd/Ctrl+K, Z for Zen Cinema, Escape to exit Zen or close drawers/pad
     window.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]:not(#cmdModal)')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (this.isSpotlightOpen()) {
@@ -378,8 +401,9 @@ export class SpotlightZenController {
           this.setZen(false);
           return;
         }
-        if (this.onOpenDrawer) {
+        if (this.onOpenDrawer && document.body.dataset.hasDrawer === 'true') {
           this.onOpenDrawer(null);
+          return;
         }
         if (this.onCloseHarmonia) {
           this.onCloseHarmonia();
@@ -387,7 +411,7 @@ export class SpotlightZenController {
         return;
       }
 
-      if (!inEditable && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'z') {
+      if (!inEditable && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (!this.isZen) {
           this._lastFocusBeforeZen = document.activeElement;
@@ -461,6 +485,9 @@ export class SpotlightZenController {
       btn.setAttribute('role', 'option');
       btn.setAttribute('aria-selected', String(idx === this.selectedIndex));
       btn.dataset.cmdIndex = String(idx);
+      btn.tabIndex = -1;
+      btn.id = 'cmdOption-' + idx;
+      if (idx === this.selectedIndex) this.input.setAttribute('aria-activedescendant', btn.id);
 
       const svgPath = CMD_ICONS[cmd.icon] || CMD_ICONS.world;
       btn.innerHTML = `
@@ -488,6 +515,7 @@ export class SpotlightZenController {
     buttons.forEach((btn, idx) => {
       const active = idx === this.selectedIndex;
       btn.setAttribute('aria-selected', String(active));
+      if (active) this.input.setAttribute('aria-activedescendant', btn.id);
       if (active && typeof btn.scrollIntoView === 'function') {
         btn.scrollIntoView({ block: 'nearest' });
       }
@@ -497,8 +525,11 @@ export class SpotlightZenController {
   setZen(flag) {
     this.isZen = Boolean(flag);
     document.body.dataset.zen = String(this.isZen);
+    syncSurfaces();
     if (this.isZen) {
       if (this.onOpenDrawer) this.onOpenDrawer(null);
+      this.onCloseHarmonia?.();
+      syncSurfaces();
       const exitBtn = document.getElementById('zenExitBtn');
       if (exitBtn) exitBtn.focus({ preventScroll: true });
     } else if (this._lastFocusBeforeZen && typeof this._lastFocusBeforeZen.focus === 'function') {

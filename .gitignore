@@ -1,6 +1,7 @@
 node_modules/
 qc/screenshots/
 qc/screenshots_v2/
+qc/screenshots_v3/
 .DS_Store
 Thumbs.db
 *.log

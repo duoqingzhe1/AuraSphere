@@ -219,11 +219,7 @@ export class HarmoniaPadController {
 
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
 
-      const cmdModal = document.getElementById('cmdModal');
-      const postcardModal = document.getElementById('postcardModal');
-      if ((cmdModal && cmdModal.open) || (postcardModal && postcardModal.open)) {
-        return;
-      }
+      if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
 
       const target = e.target;
       if (target && typeof target.closest === 'function') {
@@ -238,6 +234,7 @@ export class HarmoniaPadController {
       const lower = String(e.key || '').toLowerCase();
       if (lower === 'p') {
         e.preventDefault();
+        if (document.body.dataset.zen === 'true') document.getElementById('zenExitBtn').click();
         this.toggleOpen();
         return;
       }
@@ -252,6 +249,7 @@ export class HarmoniaPadController {
 
   setOpen(flag, { fromMobileExclusion = false } = {}) {
     const next = Boolean(flag);
+    const restore = this.podEl.contains(document.activeElement);
     this.isOpen = next;
 
     if (this.podEl) {
@@ -271,6 +269,8 @@ export class HarmoniaPadController {
     if (!fromMobileExclusion && typeof this.onOpenChange === 'function') {
       this.onOpenChange(next);
     }
+    if (next) document.getElementById('closeHarmoniaBtn').focus({ preventScroll: true });
+    else if (restore && !fromMobileExclusion) this.openBtn.focus({ preventScroll: true });
     return this.isOpen;
   }
 

@@ -29,25 +29,18 @@ jobs:
           node-version: 22
 
       - name: Install build dependency (esbuild)
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --package-lock=false
 
-      - name: Run deterministic unit tests (20/20)
+      - name: Run deterministic unit tests
         run: npm test
 
       - name: Build single-file offline HTML bundle
         run: npm run build
 
-      - name: Verify offline CSP, LF endings & zero transition:all
+      - name: Check public files, offline policy and committed HTML
         run: |
-          node <<'EOF'
-          const fs = require('fs');
-          const buf = fs.readFileSync('dist/index.html');
-          if (buf.includes(13)) throw new Error('CRLF detected in dist/index.html');
-          const html = buf.toString('utf8');
-          if (/transition\s*:\s*all\b/i.test(html)) throw new Error('transition:all detected');
-          if (/<(?:script|link)\b[^>]*(?:src|href)=["']https?:/i.test(html)) throw new Error('External tag detected');
-          console.log('Offline bundle gate passed:', buf.length, 'bytes');
-          EOF
+          npm run check:public
+          git diff --exit-code --stat -- dist/index.html
 
       - name: Configure GitHub Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

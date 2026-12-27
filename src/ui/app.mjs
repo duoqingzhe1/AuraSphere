@@ -5,6 +5,8 @@
  * Procedural SpatialAudioEngine, Rotary Flow Timer, Ritual Drawers, and window.__AURASPHERE__.
  */
 
+import { bindGlass, bindSheets, syncSurfaces } from './surfaces.mjs';
+import { bindRecipes } from './recipe-dialog.mjs';
 import {
   COMPOSER_MOOD_IDS,
   COMPOSER_MOOD_MAP,
@@ -31,7 +33,7 @@ import {
 import { SpotlightZenController } from './spotlight-zen.mjs';
 
 const THEME_STORAGE_KEY = 'aurasphere.theme.v1';
-const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.0.0';
+const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.1.0';
 
 const WORLD_BAR_SUBTITLES = Object.freeze({
   'kyoto-rain': '苔庭檐滴 · 暖灯映水与五声泛音',
@@ -120,7 +122,7 @@ function initAuraSphereApp() {
     const autoBtn = document.getElementById('circadianAutoBtn');
 
     if (greetEl) {
-      greetEl.textContent = `${circState.greetingPrefix} · ${scene.moodTag}`;
+      greetEl.textContent = `${scene.shortTitle} · ${scene.moodTag}`;
     }
     if (clockEl) {
       clockEl.textContent = `${circState.timeText} · ${circState.phaseLabel}`;
@@ -129,7 +131,8 @@ function initAuraSphereApp() {
       autoBtn.textContent = circState.autoMode ? '实时' : '手动';
       autoBtn.setAttribute('aria-pressed', String(Boolean(circState.autoMode)));
     }
-    if (circadianSlider && document.activeElement !== circadianSlider) {
+    if (circadianSlider) {
+      circadianSlider.setAttribute('aria-valuetext', circState.timeText);
       circadianSlider.value = String(Math.min(1439, Math.max(0, Math.round(circState.minutesOfDay))));
     }
     document.querySelectorAll('[data-circadian-preset]').forEach((chip) => {
@@ -293,6 +296,7 @@ function initAuraSphereApp() {
     },
   });
 
+  let sleepTickMs = 0;
   const setSleepRitual = (minutesOrOff, { announce = false } = {}) => {
     let st;
     if (
@@ -305,6 +309,7 @@ function initAuraSphereApp() {
       st = sleepRitual.cancel();
       if (announce) showToast('已关闭渐隐助眠仪式');
     } else {
+      sleepTickMs = performance.now();
       st = sleepRitual.start(Number(minutesOrOff));
       if (announce) showToast(`已开启 ${st.minutes} 分钟渐隐助眠仪式`);
     }
@@ -368,9 +373,16 @@ function initAuraSphereApp() {
     },
   });
   spatialRadar.setTheme(activeTheme);
-  spatialRadar.syncFromAudioState(audioEngine.getChannelStates(), true);
+  spatialRadar.syncFromAudioState(audioEngine.getState().channels, true);
 
   const dockWave = new DockMicroWaveform(document.getElementById('dockWaveCanvas'));
+
+  const alignScenery = () => {
+    const drawer = document.body.dataset.hasDrawer === 'true';
+    const offset = Math.min(222, innerWidth * 0.22 + 12);
+    worldRenderer.lanternTarget = drawer && !isMobileViewport()
+      ? Math.max(0.075, Math.min(0.25, 0.5 - (offset + 248) / innerWidth)) : 0.25;
+  };
 
   // 5. Initialize Ritual Drawers & Harmonia 8-String Spatial Instrument Pod
   const ritualDrawers = new RitualDrawersController({
@@ -383,10 +395,13 @@ function initAuraSphereApp() {
     getCircadianState: () => circadianSky.getState(),
     flushWorldFrame: () => worldRenderer.renderFrame(),
     flushStardustFrame: () => stardustRenderer.stepAndRender(0),
+    onLoadMix: id => loadMix(id),
     onDrawerOpenChange: (drawerId) => {
+      alignScenery();
       if (drawerId && isMobileViewport() && harmoniaPad && harmoniaPad.isOpen) {
         harmoniaPad.setOpen(false, { fromMobileExclusion: true });
       }
+      syncSurfaces();
     },
     onSelectSleepPreset: (presetVal, opts) => setSleepRitual(presetVal, opts),
     showToast,
@@ -400,11 +415,18 @@ function initAuraSphereApp() {
       if (isOpen && isMobileViewport() && ritualDrawers.activeDrawerId) {
         ritualDrawers.openDrawer(null, { fromMobileExclusion: true });
       }
+      syncSurfaces();
     },
     showToast,
   });
 
-  audioEngine.subscribe(() => {
+  let wasFading = false;
+  audioEngine.subscribe(state => {
+    if (state.crossfading || wasFading) {
+      spatialRadar.syncFromAudioState(state.channels, !state.crossfading);
+      ritualDrawers.syncAudioControls();
+    }
+    wasFading = state.crossfading;
     if (harmoniaPad) {
       harmoniaPad.syncHarmony();
       harmoniaPad.syncVoiceButtons();
@@ -481,10 +503,9 @@ function initAuraSphereApp() {
     if (options.immediate) {
       worldRenderer.renderFrame();
     }
-    audioEngine.applySceneRecipe(scene.id, {
-      durationSec: options.immediate ? 0.05 : 1.6,
-      immediate: Boolean(options.immediate),
-    });
+    if (!options.keepMix) {
+      audioEngine.applySceneRecipe(scene.id, { durationSec: 1.6, immediate: Boolean(options.immediate) });
+    }
 
     const titleEl = document.getElementById('activeWorldTitle');
     const subEl = document.getElementById('activeWorldSubtitle');
@@ -495,6 +516,7 @@ function initAuraSphereApp() {
     }
 
     document.querySelectorAll('.world-tab[data-world]').forEach((tab) => {
+      tab.tabIndex = tab.dataset.world === scene.id ? 0 : -1;
       tab.setAttribute('aria-selected', String(tab.getAttribute('data-world') === scene.id));
     });
 
@@ -502,18 +524,26 @@ function initAuraSphereApp() {
     syncCircadianDom(circadianSky.getState(), false);
     if (harmoniaPad) harmoniaPad.syncHarmony();
 
-    setTimeout(() => {
-      spatialRadar.syncFromAudioState(audioEngine.getChannelStates(), true);
-      ritualDrawers.syncAudioControls();
-      if (harmoniaPad) harmoniaPad.syncHarmony();
-    }, options.immediate ? 10 : 90);
-
+    spatialRadar.syncFromAudioState(audioEngine.getState().channels, true);
+    ritualDrawers.syncAudioControls();
+    syncTimerDom();
     return scene;
   };
 
   document.querySelectorAll('.world-tab[data-world]').forEach((tab) => {
+    tab.tabIndex = tab.dataset.world === activeWorldId ? 0 : -1;
     tab.addEventListener('click', () => {
-      setWorld(tab.getAttribute('data-world'));
+      if (tab.dataset.world !== activeWorldId) setWorld(tab.dataset.world);
+    });
+    tab.addEventListener('keydown', e => {
+      const tabs = [...document.querySelectorAll('.world-tab')];
+      const index = tabs.indexOf(tab);
+      const dest = { ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+      if (dest === undefined) return;
+      e.preventDefault();
+      tabs[dest].focus({ preventScroll: true });
+      tabs[dest].click();
     });
   });
 
@@ -537,6 +567,10 @@ function initAuraSphereApp() {
     const labelEl = document.getElementById('themeBtnLabel');
     const iconEl = document.getElementById('themeBtnIcon');
     if (labelEl) labelEl.textContent = clean === 'mist' ? '晨雾凝脂' : '曜石暗夜';
+    const themeButton = document.getElementById('themeBtn');
+    themeButton.title = clean === 'mist' ? '切换到曜石暗夜' : '切换到晨雾凝脂';
+    themeButton.setAttribute('aria-label', themeButton.title);
+    themeButton.setAttribute('aria-pressed', String(clean === 'mist'));
     if (iconEl) iconEl.innerHTML = clean === 'mist' ? SUN_ICON_SVG : MOON_ICON_SVG;
 
     worldRenderer.setCircadianProfile(circadianSky.getProfile(), true);
@@ -570,12 +604,14 @@ function initAuraSphereApp() {
     const btnIcon = document.getElementById('timerToggleIcon');
 
     if (disp) disp.textContent = formatCountdown(timerState.remainingSec);
+    const paused = !timerState.isRunning && timerState.remainingSec < timerState.durationMin * 60;
+    document.getElementById('flowTimerPod').dataset.running = String(timerState.isRunning);
     if (cap) {
       cap.textContent = timerState.isRunning
-        ? `${getWorldScene(activeWorldId).shortTitle} · 沉浸心流中`
-        : `拖动刻度环 · ${timerState.durationMin} 分钟`;
+        ? `${getWorldScene(activeWorldId).shortTitle} · 专注中`
+        : paused ? '已暂停' : '拖动刻度环调时';
     }
-    if (btnLabel) btnLabel.textContent = timerState.isRunning ? '暂停心流' : '开始心流';
+    if (btnLabel) btnLabel.textContent = timerState.isRunning ? '暂停心流' : paused ? '继续心流' : '开始心流';
     if (btnIcon) btnIcon.innerHTML = timerState.isRunning ? PAUSE_BARS_SVG : PLAY_POLYGON_SVG;
 
     document.querySelectorAll('[data-preset-min]').forEach((chip) => {
@@ -602,6 +638,7 @@ function initAuraSphereApp() {
   };
 
   const toggleTimer = () => {
+    if (!timerState.isRunning && timerState.bowlEnabled) audioEngine.init();
     timerState.isRunning = !timerState.isRunning;
     timerState.lastTickMs = timerState.isRunning ? performance.now() : null;
     syncTimerDom();
@@ -632,6 +669,7 @@ function initAuraSphereApp() {
       timerState.bowlEnabled = !timerState.bowlEnabled;
       timerBowlBtn.setAttribute('aria-pressed', String(timerState.bowlEnabled));
       if (timerState.bowlEnabled) {
+        if (timerState.isRunning) audioEngine.init();
         if (audioEngine.isPlaying) {
           audioEngine.playCompletionBowl({ baseFreq: 256, gain: 0.34 });
         }
@@ -670,30 +708,33 @@ function initAuraSphereApp() {
     });
   }
 
-  if (masterVolSlider) {
-    masterVolSlider.addEventListener('input', () => {
-      const pct = Math.max(0, Math.min(100, Number(masterVolSlider.value) || 0));
-      const norm = pct / 100;
-      isMasterMuted = pct === 0;
-      if (norm > 0) savedVolumeBeforeMute = norm;
-      audioEngine.setMasterVolume(norm);
-      if (masterVolVal) masterVolVal.textContent = `${Math.round(pct)}%`;
-      if (masterMuteBtn) masterMuteBtn.setAttribute('aria-pressed', String(isMasterMuted));
-      if (masterMuteIcon) masterMuteIcon.innerHTML = isMasterMuted ? SPEAKER_MUTE_SVG : SPEAKER_ON_SVG;
-    });
+  function syncVolume() {
+    const vol = audioEngine.getMasterVolume();
+    const pct = Math.round(vol * 100);
+    isMasterMuted = vol === 0;
+    if (!isMasterMuted) savedVolumeBeforeMute = vol;
+    masterVolSlider.value = String(pct);
+    masterVolSlider.style.setProperty('--fill', pct + '%');
+    masterVolVal.textContent = pct + '%';
+    masterMuteBtn.setAttribute('aria-pressed', String(isMasterMuted));
+    masterMuteBtn.title = isMasterMuted ? '恢复音量' : '静音';
+    masterMuteIcon.innerHTML = isMasterMuted ? SPEAKER_MUTE_SVG : SPEAKER_ON_SVG;
   }
+  masterVolSlider.addEventListener('input', () => {
+    audioEngine.setMasterVolume(Number(masterVolSlider.value) / 100);
+    syncVolume();
+  });
+  masterMuteBtn.addEventListener('click', () => {
+    audioEngine.setMasterVolume(isMasterMuted ? savedVolumeBeforeMute : 0);
+    syncVolume();
+  });
+  syncVolume();
 
-  if (masterMuteBtn) {
-    masterMuteBtn.addEventListener('click', () => {
-      isMasterMuted = !isMasterMuted;
-      const nextVol = isMasterMuted ? 0 : (savedVolumeBeforeMute || 0.78);
-      audioEngine.setMasterVolume(nextVol);
-      const pct = Math.round(nextVol * 100);
-      if (masterVolSlider) masterVolSlider.value = String(pct);
-      if (masterVolVal) masterVolVal.textContent = `${pct}%`;
-      masterMuteBtn.setAttribute('aria-pressed', String(isMasterMuted));
-      if (masterMuteIcon) masterMuteIcon.innerHTML = isMasterMuted ? SPEAKER_MUTE_SVG : SPEAKER_ON_SVG;
-    });
+  function loadMix(idOrPayload) {
+    const mix = audioEngine.loadCustomMix(idOrPayload, { immediate: true });
+    if (!mix) return;
+    setWorld(mix.sceneId, { immediate: true, keepMix: true });
+    syncVolume();
   }
 
   if (dockMoodBtn) {
@@ -745,17 +786,15 @@ function initAuraSphereApp() {
     onSetTimerPreset: (mins) => setTimerMinutes(mins),
     onToggleTimer: () => toggleTimer(),
     onSelectBreathPattern: (patId) => ritualDrawers.setBreathPattern(patId),
-    onOpenDrawer: (drawerId) => ritualDrawers.openDrawer(drawerId),
+    onOpenDrawer: drawerId => {
+      if (drawerId && spotlightZen.isZen) spotlightZen.setZen(false);
+      ritualDrawers.openDrawer(drawerId);
+    },
     onOpenPostcard: () => ritualDrawers.openPostcardModal(document.getElementById('postcardBtn')),
     onToggleTheme: () => applyThemeDom(activeTheme === 'obsidian' ? 'mist' : 'obsidian', true),
     onToggleAudio: () => toggleAudioPlayback(),
     listCustomMixes: () => audioEngine.listCustomMixes(),
-    loadCustomMix: (mixId) => {
-      audioEngine.loadCustomMix(mixId, { durationSec: 1.2 });
-      spatialRadar.syncFromAudioState(audioEngine.getChannelStates(), true);
-      ritualDrawers.syncAudioControls();
-      harmoniaPad.syncHarmony();
-    },
+    loadCustomMix: loadMix,
     showToast,
   });
 
@@ -788,14 +827,16 @@ function initAuraSphereApp() {
   // 13. Resize & Reduced-Motion Synchronization
   const handleResize = () => {
     worldRenderer.resize();
+    alignScenery();
     stardustRenderer.resize();
-    updateWorldTabsGlider(false);
+    updateWorldTabsGlider(true, true);
     ritualDrawers.refreshDockGlider();
     if (isMobileViewport() && harmoniaPad.isOpen && ritualDrawers.activeDrawerId) {
       ritualDrawers.openDrawer(null, { fromMobileExclusion: true });
     }
+    syncSurfaces();
     if (ritualDrawers.activeDrawerId === 'mixerDrawer') {
-      spatialRadar.render(performance.now(), audioEngine.getChannelStates(), audioEngine.getAudioReactiveState());
+      spatialRadar.render(performance.now(), audioEngine.getState().channels, audioEngine.getAudioReactiveState());
     }
     if (ritualDrawers.activeDrawerId === 'statsDrawer') {
       ritualDrawers.renderFitnessRings();
@@ -826,14 +867,71 @@ function initAuraSphereApp() {
   syncSleepRitualDom(sleepRitual.getState());
   syncTimerDom();
   syncMasterAudioDom();
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) document.getElementById('cmdKeyHint').textContent = '⌘ K';
+  for (const btn of document.querySelectorAll('.util-btn:not([title])')) btn.title = btn.getAttribute('aria-label');
+  syncSurfaces();
+  bindGlass();
+  bindSheets(() => ritualDrawers.openDrawer(null));
+  bindRecipes({
+    snapshot: () => ({
+      state: audioEngine.getState(), sky: circadianSky.getState(), title: getWorldScene(activeWorldId).shortTitle,
+    }),
+    apply: ({ mix, minutes, voice }) => {
+      loadMix({ ...mix, masterVolume: audioEngine.getMasterVolume() });
+      circadianSky.setMinutes(minutes);
+      harmoniaPad.setVoice(voice);
+      showToast('已载入配方 · ' + getWorldScene(activeWorldId).shortTitle + ' · ' + circadianSky.getState().timeText);
+    },
+    announce: showToast,
+  });
   worldRenderer.start();
 
   // Keep circadian auto-clock synchronized every 20 seconds when in 'auto' mode
   setInterval(() => {
+    ritualDrawers.refreshDay();
     if (circadianSky.getState().autoMode) {
       circadianSky.syncClock();
     }
   }, 20000);
+
+  function tickFocus(nowMs) {
+    if (timerState.isRunning) {
+      const timerDt = timerState.lastTickMs === null ? 0 : Math.max(0, (nowMs - timerState.lastTickMs) / 1000);
+      timerState.lastTickMs = nowMs;
+      timerState.remainingSec = Math.max(0, timerState.remainingSec - timerDt);
+      const disp = document.getElementById('timerDisplay');
+      if (disp && disp.textContent !== formatCountdown(timerState.remainingSec)) disp.textContent = formatCountdown(timerState.remainingSec);
+
+      if (timerState.remainingSec <= 0) {
+        timerState.isRunning = false;
+        timerState.lastTickMs = null;
+        ritualDrawers.recordCompletedFocusSession(timerState.durationMin, activeWorldId);
+        if (timerState.bowlEnabled) {
+          audioEngine.playCompletionBowl({ baseFreq: 256, gain: 0.44 });
+        }
+        timerState.remainingSec = timerState.durationMin * 60;
+        syncTimerDom();
+        showToast(!ritualDrawers.statsPersisted ? '已完成 · 记录暂存在此页面' : `圆满完成 ${timerState.durationMin} 分钟心流时刻`);
+      }
+    }
+  }
+
+  function tickSleep(nowMs) {
+    if (!sleepRitual.getState().active) return;
+    const elapsed = (nowMs - sleepTickMs) / 1000;
+    if (elapsed <= 0) return;
+    sleepTickMs = nowMs;
+    sleepRitual.step(elapsed);
+  }
+  // Hidden tabs suspend animation frames. Timers still account for wall time on resume.
+  function catchUp() {
+    const now = performance.now();
+    tickSleep(now);
+    tickFocus(now);
+    ritualDrawers.refreshDay();
+  }
+  document.addEventListener('visibilitychange', catchUp);
+  setInterval(() => { if (document.hidden) catchUp(); }, 1000);
 
   let lastFrameMs = null;
 
@@ -851,36 +949,8 @@ function initAuraSphereApp() {
     stardustRenderer.stepAndRender(dtSec);
 
     // Step Exponential Sleep Fade-Out Ritual
-    if (sleepRitual.getState().active) {
-      sleepRitual.step(dtSec);
-    }
-
-    if (audioEngine.crossfade) {
-      spatialRadar.syncFromAudioState(audioEngine.getChannelStates(), false);
-      ritualDrawers.syncAudioControls();
-    }
-
-    // Step Focus Timer
-    if (timerState.isRunning) {
-      const timerDt = timerState.lastTickMs === null ? 0 : Math.max(0, (nowMs - timerState.lastTickMs) / 1000);
-      timerState.lastTickMs = nowMs;
-      timerState.remainingSec = Math.max(0, timerState.remainingSec - timerDt);
-      const disp = document.getElementById('timerDisplay');
-      if (disp) disp.textContent = formatCountdown(timerState.remainingSec);
-
-      if (timerState.remainingSec <= 0) {
-        timerState.isRunning = false;
-        timerState.lastTickMs = null;
-        ritualDrawers.recordCompletedFocusSession(timerState.durationMin, activeWorldId);
-        if (timerState.bowlEnabled) {
-          audioEngine.init();
-          audioEngine.playCompletionBowl({ baseFreq: 256, gain: 0.44 });
-        }
-        timerState.remainingSec = timerState.durationMin * 60;
-        syncTimerDom();
-        showToast(`圆满完成 ${timerState.durationMin} 分钟心流时刻`);
-      }
-    }
+    tickSleep(performance.now());
+    tickFocus(performance.now());
 
     flowDial.setState({
       durationMin: timerState.durationMin,
@@ -892,7 +962,7 @@ function initAuraSphereApp() {
     dockWave.render(reactive, audioEngine.isPlaying);
 
     if (ritualDrawers.activeDrawerId === 'mixerDrawer') {
-      spatialRadar.render(nowMs, audioEngine.getChannelStates(), reactive);
+      spatialRadar.render(nowMs, audioEngine.getState().channels, reactive);
     }
 
     requestAnimationFrame(stepAppFrame);
@@ -1070,21 +1140,21 @@ function initAuraSphereApp() {
     completeTimerNowForTest() {
       timerState.isRunning = true;
       timerState.lastTickMs = performance.now() - (timerState.remainingSec + 1) * 1000;
-      stepAppFrame(performance.now());
+      tickFocus(performance.now());
       return this.getState().stats;
     },
     setChannelPosition(id, x, y) {
       audioEngine.setChannelPosition(id, x, y);
-      spatialRadar.syncFromAudioState(audioEngine.getChannelStates(), true);
+      spatialRadar.syncFromAudioState(audioEngine.getState().channels, true);
       if (ritualDrawers.activeDrawerId === 'mixerDrawer') {
-        spatialRadar.render(performance.now(), audioEngine.getChannelStates(), audioEngine.getAudioReactiveState());
+        spatialRadar.render(performance.now(), audioEngine.getState().channels, audioEngine.getAudioReactiveState());
       }
-      return audioEngine.getChannelStates()[id];
+      return audioEngine.getState().channels[id];
     },
     setChannelLevel(id, level) {
       audioEngine.setChannelLevel(id, level);
       ritualDrawers.syncAudioControls();
-      return audioEngine.getChannelStates()[id];
+      return audioEngine.getState().channels[id];
     },
     setComposerMood(moodId) {
       audioEngine.setComposerMood(moodId);
