@@ -1,6 +1,6 @@
 {
   "name": "aurasphere-studio",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "AuraSphere · 灵境 2.1 — 零依赖纯离线交互式空间乐器、六景影像与 WebGL2 昼夜光效与渐隐助眠心流桌面舱",
   "license": "MIT",
   "private": true,

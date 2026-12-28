@@ -1,8 +1,9 @@
 /**
- * AuraSphere · 灵境 2.1.2 — Photographic scenes with live light and weather
+ * AuraSphere · 灵境 2.1.3 — Photographic scenes with live light and weather
  * WebGL2 GLSL ES 3.00 + embedded scenes + Circadian Sky + Harmonia World Blooms + Canvas2D Fallback
  */
 
+import { createPondPass } from './pond-gl.mjs';
 import { paintRain } from './rain-2d.mjs';
 import { photoFrame, portraitFrame } from './framing.mjs';
 
@@ -452,11 +453,12 @@ float touchLight(vec2 uv, float aspect, float horizon) {
 `;
 
 const SCENE_0_KYOTO_GLSL = `
-// 0: Kyoto Night Rain · Moss Garden Fireflies & Foreshortened Pond Golden Ripples
+// 0: Kyoto Night Rain · Moss Garden Fireflies & Reflecting Pond
+#define KYOTO_POND
+uniform highp sampler2D u_pond;
 vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   vec3 acc = vec3(0.0);
   float horizon = waterline(0.604);
-  float waterMask = 1.0 - smoothstep(horizon - 0.018, horizon, uv.y);
 
   for (int i = 0; i < u_bloomEnd; i++) {
     vec4 bm = u_blooms[i];
@@ -464,17 +466,7 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
     float age = bm.z;
     float amp = bm.w;
 
-    // Anchor golden pond ripple strictly inside the foreshortened pond plane below horizon
     float waterY = min(bm.y * 0.72, horizon - 0.052);
-    vec2 ellipD = vec2((uv.x - bm.x) * aspect, (uv.y - waterY) * 2.85);
-    float ellipDist = length(ellipD) + 1e-4;
-
-    float ringR = 0.016 + age * 0.068;
-    float primaryRing = exp(-abs(ellipDist - ringR) * 84.0) * smoothstep(0.0, 0.012, ellipDist);
-    float innerWavelet = exp(-abs(ellipDist - ringR * 0.58) * 96.0) * 0.46;
-    float softPool = exp(-ellipDist * 14.5) * exp(-age * 1.25) * 0.34;
-    vec3 goldRipple = vec3(1.00, 0.74, 0.34) * (primaryRing * 0.72 + innerWavelet * 0.48 + softPool) * waterMask;
-
     // 5 delicate moss-garden fireflies rising gracefully from the pond ripple into the night air
     float seed = bm.x * 13.7 + float(i) * 2.3;
     vec2 baseOrigin = vec2(bm.x, waterY + 0.016);
@@ -499,60 +491,66 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
     float b5 = (exp(-d5 * 124.0) + exp(-d5 * 38.0) * 0.14) * (0.65 + 0.35 * sin(t * 7.6 + seed * 1.9));
 
     vec3 fireflyGlow = mix(vec3(1.00, 0.80, 0.36), vec3(0.92, 0.98, 0.52), 0.32) * (b1 + b2 + b3 + b4 + b5) * 0.68;
-    acc += (goldRipple + fireflyGlow) * amp;
+    acc += fireflyGlow * amp;
   }
   return acc;
 }
 
-// Wind shears the falling rain. A seed per column controls speed, while
-// individual drops vary in length and intensity as they pass the camera.
-float shower(vec2 p, float t, float density, float stroke, float wind) {
-  vec2 q = vec2(p.x * 1.777 + p.y * wind, p.y);
-  float lane = floor(q.x * density);
-  float speed = 0.67 + hash12(vec2(lane, density)) * 0.63;
-  vec2 grid = vec2(q.x * density, (q.y - t * speed) * 3.5 + 5.0 * speed);
-  vec2 seed = hash22(floor(grid) + density);
-  vec2 d = fract(grid) - (0.16 + 0.68 * seed);
-  float line = 1.0 - smoothstep(0.0, density * stroke, abs(d.x + d.y*0.018));
-  float lengthY = (0.046 + 0.10 * seed.y) * (stroke * 830.0);
-  float tail = smoothstep(-lengthY, 0.0, d.y) * (1.0 - smoothstep(0.0, 0.014, d.y));
-  return line * tail * smoothstep(0.02, 0.54, seed.x);
-}
-
-// A flash at the contact point becomes two widening, foreshortened rings.
-// Each cell has its own period, phase and impact point.
-vec2 pondImpact(vec2 p, vec2 cells, float t) {
-  vec2 grid = p * cells;
-  vec2 id = floor(grid);
-  vec2 seed = hash22(id);
-  float cycle = t * (0.58 + seed.y * 0.64) + seed.x * 9.0;
-  float age = fract(cycle);
-  vec2 center = 0.26 + hash22(id + floor(cycle)*7.1) * 0.48;
-  vec2 pos = fract(grid) - center;
-  float dist = length(pos);
-  float radius = 0.008 + 0.24 * sqrt(age);
-  float band = 1.0 - smoothstep(0.0, 0.023, abs(dist-radius));
-  float echo = 1.0 - smoothstep(0.0, 0.019, abs(dist-radius*0.67));
-  float burst = (1.0-smoothstep(0.0,0.076,dist)) * (1.0-smoothstep(0.0,0.18,age));
-  float strength = smoothstep(0.08,0.62,seed.y) * (1.0-age);
-  return vec2((band + 0.48*echo + 3.1*burst)*strength, pos.y * band * strength);
+// The silhouette of the bank and its reflection in source space.
+float openPond(vec2 p) {
+  vec2 q = p*vec2(1672.0,941.0);
+  float bank = 554.0 + 11.0*cos(q.x*0.0038) + 12.0*smoothstep(1540.0,1640.0,q.x);
+  float water = smoothstep(bank,bank+18.0,q.y);
+  float inlet = 584.0 + 30.0*smoothstep(216.0,278.0,q.x) + 36.0*smoothstep(278.0,310.0,q.x)
+              - 36.0*smoothstep(326.0,354.0,q.x) + 50.0*smoothstep(371.0,439.0,q.x)
+              + 44.0*smoothstep(451.0,493.0,q.x);
+  float rocks = (1.0-smoothstep(485.0,499.0,q.x)) * (1.0-smoothstep(750.0,769.0,q.y+q.x*0.103));
+  rocks *= 1.0-smoothstep(164.0,180.0,q.x)*(1.0-smoothstep(inlet-8.0,inlet,q.y));
+  return water*(1.0-rocks)*(1.0-smoothstep(0.996,1.003,p.y));
 }
 
 vec3 renderScene(vec2 p, vec3 base, float t) {
-  float rain = 0.23 * shower(p, t, 94.0, 0.00160, 0.094)
-             + 0.15 * shower(p, t*0.86, 178.0, 0.00101, 0.076)
-             + 0.11 * shower(p, t*0.68, 260.0, 0.00078, 0.069);
-  float water = smoothstep(0.582,0.638,p.y) * smoothstep(0.115,0.245,p.x);
-  if (water > 0.0) {
-    vec2 rings = pondImpact(p,vec2(12.5,20.0),t) + pondImpact(p+0.074,vec2(8.0,10.5),t*0.82);
-    vec3 reflected = texture(u_photo, p + vec2(0.0,0.042*rings.y)).rgb;
-    vec3 glow = mix(vec3(0.55,0.78,0.98),vec3(1.0,0.83,0.51),smoothstep(0.10,0.42,base.r));
-    base = mix(base, reflected*(1.0+glints(p,t)) + glow * rings.x * 0.29, water);
+  if (p.y < 0.0 || p.y > 1.0) return base;
+  vec4 rain = texture(u_pond,p);
+  float water = openPond(p);
+  if (water>0.0) {
+    float depth = smoothstep(0.57,1.0,p.y);
+    // Ripples travel over an already moving surface. Shear and break up
+    // their specular response with shorter, wind-driven capillary waves.
+    vec2 q = p*vec2(1672.0,941.0);
+    float swell = noise2(q*vec2(0.021,0.184) + vec2(0.38,-0.81)*t)-0.5;
+    float chop = noise2(q*vec2(0.064,0.53) - vec2(0.6,-1.28)*t)-0.5;
+    float facets = noise2(q*vec2(0.31,0.84)+vec2(0.44,1.9)*t)-0.5;
+    vec2 drift = vec2(swell*2.8, chop*0.73+swell*0.97);
+    vec4 packet = texture(u_pond,p+drift/vec2(1672.0,941.0));
+    float slope = (packet.r-packet.g) * (1.04+facets+0.55*chop);
+    float ridges = noise2(q*vec2(0.085,0.98) + vec2(0.87*t,0.41*t+1.72*swell+0.62*chop))-0.5;
+    float wind = (swell*0.46+0.64*chop+0.31*facets+0.92*ridges)*(0.66+depth*0.38);
+    vec2 d = vec2(wind*1.17+slope*2.0,wind*3.7+slope*12.0);
+    vec2 uv = p+d/vec2(1672.0,941.0)*water;
+    // Separate the still photograph into broad reflected colours and
+    // local detail. Replace the frozen highlights on open water, while
+    // retaining the thin, warm vertical reflections of the pavilion.
+    float gold = smoothstep(0.62,0.69,p.x)*(1.0-smoothstep(0.92,0.985,p.x));
+    float low = smoothstep(0.60,0.73,p.y);
+    float level = mix(0.48+low*3.27,0.10+low*0.42,gold);
+    vec3 reflected = textureLod(u_photo,uv,level).rgb;
+    vec3 detail = textureLod(u_photo,uv+vec2(0.0,wind*0.017),0.35).rgb;
+    reflected = mix(reflected,detail,0.205*(1.0-gold));
+    float warmth = smoothstep(0.0,0.15,reflected.r-reflected.b);
+    vec3 sky = mix(vec3(0.55,0.74,0.89),vec3(1.0,0.72,0.33),warmth);
+    // The two faces of a wave see different parts of the sky and bank.
+    // Only the facets facing a light source catch a short glint.
+    float normal = 0.23*wind + slope;
+    float glint = max(0.0,slope) + max(0.0,-slope)*0.54;
+    float exposure = 0.22+1.19*smoothstep(-0.37,0.36,swell + chop*0.67 + facets*0.28);
+    float light = normal*0.125 + exposure*0.365*(1.0-exp(-glint*2.85)) + packet.a*0.31;
+    vec3 lake = reflected + sky*light + reflected*(0.24*wind - 0.37*slope);
+    base = mix(base,lake,water);
   }
-  return base + (1.0 - base) * vec3(0.79,0.90,1.0) * rain;
+  vec3 veil = mix(vec3(0.64,0.76,0.89),vec3(1.0,0.82,0.60),smoothstep(0.0,0.4,base.r-base.b));
+  return mix(base,veil,min(0.42,rain.b*1.41));
 }
-
-float waterHorizon() { return waterline(0.604); }
 `;
 
 const SCENE_1_AURORA_GLSL = `
@@ -863,7 +861,9 @@ void main() {
     float feather = min(0.09, (u_frame.w-1.0)*0.35);
     col = mix(vec3(0.024,0.043,0.078), col, smoothstep(0.0,feather,edge));
   }
+#ifndef KYOTO_POND
   col += vec3(0.72,0.90,1.0) * touchLight(uv,aspect,waterHorizon());
+#endif
   col += evalWorldHarmoniaBloom(uv, aspect, u_time) * 0.68;
   col = clamp(col, 0.0, 1.0);
 
@@ -911,21 +911,8 @@ function renderHarmoniaBlooms2D(ctx, width, height, scene, blooms, t) {
 
     ctx.save();
     if (scene.id === 'kyoto-rain') {
-      // Foreshortened golden pond ripple strictly below horizon + 5 rising moss-garden fireflies
+      // Pond reflections respond in the same pass as the rain.
       const pondY = Math.max(height * 0.58, height * (1 - Math.min((1 - bm.y) * 0.72, 0.418)));
-      const rx = (0.018 + progress * 0.072) * scale;
-      const ry = rx * 0.35;
-      ctx.globalAlpha = amp * 0.58;
-      ctx.strokeStyle = pal.glow;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      if (typeof ctx.ellipse === 'function') {
-        ctx.ellipse(bx, pondY, rx, ry, 0, 0, Math.PI * 2);
-      } else {
-        ctx.arc(bx, pondY, ry, 0, Math.PI * 2);
-      }
-      ctx.stroke();
-
       for (let f = 0; f < 5; f += 1) {
         const fx = bx + Math.sin(age * 2.3 + f * 1.6) * width * 0.032;
         const fy = pondY - (0.016 + age * (0.036 + f * 0.016)) * height;
@@ -1089,7 +1076,7 @@ export function renderProceduralWorld2D(ctx, width, height, scene, state = {}) {
       ctx.drawImage(photo, x * iw, y * ih, w * iw, h * ih, 0, 0, width, height);
     }
     if (!state.reducedMotion && (scene.id === 'kyoto-rain' || scene.id === 'neotokyo-glass')) {
-      paintRain(ctx, scene.id, t, width, height, frame);
+      paintRain(ctx, scene.id, t, width, height, frame, photo, ripples, blooms);
     }
     const shade = daylight * 0.05 - (state.nightFactor || 0) * 0.075;
     ctx.fillStyle = shade > 0 ? '#fff7e9' : '#06102a';
@@ -1166,9 +1153,8 @@ export function renderProceduralWorld2D(ctx, width, height, scene, state = {}) {
     }
   }
 
-  // Interactive & ambient concentric ripples
-  for (let i = 0; i < ripples.length; i += 1) {
-    const rp = ripples[i];
+  // Kyoto projects these events into the reflection pass above.
+  for (const rp of scene.id === 'kyoto-rain' ? [] : ripples) {
     const rx = rp.x * width;
     const ry = rp.y * height;
     const rr = (0.02 + rp.progress * 0.28) * Math.max(width, height);
@@ -1344,6 +1330,8 @@ export class LivingWorldRenderer {
 
   _setupWebGL2(gl) {
     const started = performance.now();
+    this._pond = null;
+    this._pondFailed = false;
     this._vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER_GLSL);
     this._vao = typeof gl.createVertexArray === 'function' ? gl.createVertexArray() : null;
     this._ensureSceneProgram(this.sceneTo.index, gl);
@@ -1379,6 +1367,7 @@ export class LivingWorldRenderer {
         u_resolution: gl.getUniformLocation(prog, 'u_resolution'),
         u_time: gl.getUniformLocation(prog, 'u_time'),
         u_photo: gl.getUniformLocation(prog, 'u_photo'),
+        u_pond: gl.getUniformLocation(prog, 'u_pond'),
         u_frame: gl.getUniformLocation(prog, 'u_frame'),
         u_motion: gl.getUniformLocation(prog, 'u_motion'),
         u_rippleEnd: gl.getUniformLocation(prog, 'u_rippleEnd'),
@@ -1668,6 +1657,10 @@ export class LivingWorldRenderer {
     const image = this.photos[entry.scene.id];
     if (image) {
       gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      if (entry.scene.id === 'kyoto-rain' && gl.generateMipmap) {
+        gl.generateMipmap(target);
+        gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      }
     } else {
       const color = parseInt(entry.scene.palette.bgDark.slice(1), 16);
       gl.texImage2D(target, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
@@ -1687,8 +1680,10 @@ export class LivingWorldRenderer {
     gl.uniform2f(u.u_pointer, this.pointer.x, 1.0 - this.pointer.y);
     if (typeof gl.createTexture === 'function') this._bindPhoto(gl, entry);
     gl.uniform1i(u.u_photo, 0);
+    if (u.u_pond) gl.uniform1i(u.u_pond, this._pond ? 1 : 0);
     gl.uniform4fv(u.u_frame, this._frames.get(entry.scene.id) || [0, 0, 1, 1]);
-    gl.uniform1f(u.u_motion, this.reducedMotion ? 0 : 1);
+    const staticPhoto = this.reducedMotion || (entry.scene.index === 0 && !this._pond);
+    gl.uniform1f(u.u_motion, staticPhoto ? 0 : 1);
     gl.uniform1i(u.u_rippleEnd, this.ripples.uniformEnd);
     gl.uniform1i(u.u_bloomEnd, this.blooms.uniformEnd);
     gl.uniform4fv(u.u_ripples, this._rippleUniformBuffer);
@@ -1713,6 +1708,23 @@ export class LivingWorldRenderer {
     const w = this.canvas.width || 1440;
     const h = this.canvas.height || 900;
 
+    const showingPond = this.sceneTo.index === 0 ||
+      (this.sceneFrom.index === 0 && this.transitionProgress < 0.999);
+    if (showingPond && !this.reducedMotion && gl.drawArraysInstanced && !this._pondFailed) {
+      if (!this._pond) {
+        try {
+          this._pond = createPondPass(gl, compileShader);
+        } catch (error) {
+          this._pondFailed = true;
+          console.warn('Pond pass unavailable', error);
+        }
+      }
+      this._pond?.render(this.shaderTimeSec, this._frames.get('kyoto-rain') || [0,0,1,1],
+        this.ripples.getActive(this.clockSec), this.blooms.getActive(this.clockSec));
+    } else if (this._pond) {
+      this._pond.destroy();
+      this._pond = null;
+    }
     gl.viewport(0, 0, w, h);
     if (this._vao) gl.bindVertexArray(this._vao);
     this.ripples.toUniformArray(this.clockSec, this._rippleUniformBuffer);
@@ -1816,6 +1828,7 @@ export class LivingWorldRenderer {
       this.canvas.removeEventListener?.('webglcontextlost', this._onLost);
       this.canvas.removeEventListener?.('webglcontextrestored', this._onRestore);
       try {
+        this._pond?.destroy();
         if (this._vao) this.gl.deleteVertexArray(this._vao);
         for (let i = 0; i < this._scenePrograms.length; i += 1) {
           const entry = this._scenePrograms[i];

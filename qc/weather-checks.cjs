@@ -41,18 +41,31 @@ const assert = require('node:assert/strict');
             const a = capture();
             await wait(390);
             const b = capture();
-            let changed = 0;
+            let changed = 0, falling = 0, water = 0;
+            const line = copy.width*4;
             for (let i = 0; i < b.length; i+=4) {
-              if (Math.abs(a[i+1]-b[i+1]) > 9) changed++;
+              if (Math.abs(a[i+1]-b[i+1]) <= 9) continue;
+              changed++;
+              const y = i/line/copy.height;
+              if (y < 0.50) falling++;
+              if (y > 0.67) water++;
             }
             const state = api.getState().worldEngine;
-            return { backend: state.backend, reduced: state.reducedMotion, changed };
+            const error = canvas.getContext('webgl2')?.getError() ?? 0;
+            return { backend: state.backend, reduced: state.reducedMotion, changed, falling, water, error };
           },id);
           console.log(id, result);
           assert.equal(result.backend,backend);
           assert.equal(result.reduced,reducedMotion === 'reduce');
+          assert.equal(result.error,0);
           if (result.reduced) assert.equal(result.changed,0);
-          else assert.ok(result.changed > 700);
+          else {
+            assert.ok(result.changed > 700);
+            if (id === 'kyoto-rain') {
+              assert.ok(result.falling > 250, 'Streaks should be visible above the bank');
+              assert.ok(result.water > 700, 'Reflections should move on the pond');
+            }
+          }
         }
       }
       await page.emulateMedia({reducedMotion:'no-preference'});

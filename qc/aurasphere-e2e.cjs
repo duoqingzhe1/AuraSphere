@@ -1,5 +1,5 @@
 /**
- * Purpose: Headless Edge 2x Retina E2E, Spatial Instrument/Circadian/Sleep Functional & 24-Point Consumer Design Audit Suite for AuraSphere 2.1.2
+ * Purpose: Headless Edge 2x Retina E2E, Spatial Instrument/Circadian/Sleep Functional & 24-Point Consumer Design Audit Suite for AuraSphere 2.1.3
  * Input: Single-file offline bundle `dist/index.html` loaded strictly via `file://` protocol
  * Output: Structured JSON audit report + 19 high-DPI (deviceScaleFactor=2) Retina PNG screenshots
  * Run: `node qc/aurasphere-e2e.cjs [path/to/dist/index.html]`

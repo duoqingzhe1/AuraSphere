@@ -1,5 +1,5 @@
 /**
- * AuraSphere · 灵境 2.1.2 — Main Spatial Consumer Application Orchestrator
+ * AuraSphere · 灵境 2.1.3 — Main Spatial Consumer Application Orchestrator
  * Connects the 60fps WebGL2 LivingWorldRenderer, Fluid StardustTrailRenderer,
  * 24h CircadianSkyController, Harmonia 8-String Spatial Instrument, Exponential SleepRitualController,
  * Procedural SpatialAudioEngine, Rotary Flow Timer, Ritual Drawers, and window.__AURASPHERE__.
@@ -34,7 +34,7 @@ import {
 import { SpotlightZenController } from './spotlight-zen.mjs';
 
 const THEME_STORAGE_KEY = 'aurasphere.theme.v1';
-const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.1.2';
+const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.1.3';
 
 const WORLD_BAR_SUBTITLES = Object.freeze({
   'kyoto-rain': '金阁听雨 · 池上金影与五声泛音',
