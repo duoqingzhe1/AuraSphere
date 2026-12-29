@@ -525,13 +525,14 @@ export class SpotlightZenController {
   setZen(flag) {
     this.isZen = Boolean(flag);
     document.body.dataset.zen = String(this.isZen);
+    document.body.dataset.still = 'false';
+    document.dispatchEvent(new Event('zenchange'));
     syncSurfaces();
     if (this.isZen) {
       if (this.onOpenDrawer) this.onOpenDrawer(null);
       this.onCloseHarmonia?.();
       syncSurfaces();
-      const exitBtn = document.getElementById('zenExitBtn');
-      if (exitBtn) exitBtn.focus({ preventScroll: true });
+      document.getElementById('zenPlayBtn')?.focus({ preventScroll: true });
     } else if (this._lastFocusBeforeZen && typeof this._lastFocusBeforeZen.focus === 'function') {
       this._lastFocusBeforeZen.focus({ preventScroll: true });
     }

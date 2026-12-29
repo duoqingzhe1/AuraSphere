@@ -229,7 +229,7 @@ body[data-has-drawer="true"] .hero-halo {
   max-width: 212px;
 }
 
-/* 6-World Magnetic Pill Switcher (#worldTabs) */
+/* Eight-World Magnetic Pill Switcher (#worldTabs) */
 .world-tabs-viewport {
   position: relative;
   min-width: 0;
@@ -1992,33 +1992,6 @@ dialog.aura-modal[open] {
 }
 
 /* ==================== Zero-Chrome Zen Cinema Mode (Z Key) ==================== */
-.zen-exit-pill {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 48;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
-  background: var(--pod-bg);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--pod-border);
-  box-shadow: var(--pod-shadow);
-  color: var(--ink-primary);
-  font-size: 12.5px;
-  font-weight: 600;
-  opacity: 0;
-  transform: translate3d(0, 12px, 0);
-  pointer-events: none;
-  transition:
-    opacity var(--dur-zen) var(--ease-out-quint),
-    transform var(--dur-zen) var(--spring-smooth);
-}
-
 body[data-zen="true"] #topBar {
   opacity: 0;
   transform: translate3d(-50%, -24px, 0);
@@ -2042,12 +2015,6 @@ body[data-zen="true"] #harmoniaPod,
 body[data-zen="true"] .spatial-drawer {
   opacity: 0;
   pointer-events: none;
-}
-
-body[data-zen="true"] .zen-exit-pill {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  pointer-events: auto;
 }
 
 /* Subtle Status Toast */
@@ -2551,11 +2518,6 @@ body[data-zen="true"] .zen-exit-pill {
     gap: 8px;
   }
 
-  .zen-exit-pill {
-    min-height: 44px;
-    right: 12px;
-    bottom: 12px;
-  }
 }
 
 /* A shared, single frosted surface. The thin rim catches light on opposite corners.
@@ -2656,7 +2618,7 @@ input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.20); }
   .liquid-pod, .spatial-drawer, dialog.aura-modal, #harmoniaPod { background: var(--pod-solid) !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .liquid-pod, .spatial-drawer, .pill-glider, .hero-halo, .zen-exit-pill, .aura-toast {
+  .liquid-pod, .spatial-drawer, .pill-glider, .hero-halo, #zenControls, .aura-toast {
     transition-property: opacity !important;
   }
   dialog.aura-modal[open] { animation: none !important; }
@@ -2834,7 +2796,7 @@ input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.20); }
 
 /* Exactly three complete titles per row on narrow displays. */
 @media (max-width: 559px) {
-  #worldTabs { width: calc(200% + 8px); }
+  #worldTabs { width: calc(266.6667% + 13.333px); }
   .world-tabs-viewport { scroll-snap-type: x proximity; }
   .world-tab {
     flex: 1 1 0;

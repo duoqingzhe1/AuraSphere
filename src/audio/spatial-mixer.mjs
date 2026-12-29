@@ -199,6 +199,35 @@ export const SCENE_RECIPES = Object.freeze({
       chime: Object.freeze({ level: 0.20, x: 0.48, y: 0.44 }),
     }),
   }),
+  // Two quiet listening rooms. Start with the natural tracks alone.
+  'garden-eaves': Object.freeze({
+    id: 'garden-eaves', title: '江南檐雨 · 水榭听雨', shortTitle: '江南檐雨',
+    subtitle: 'Rain on Tiles & Leaves',
+    composerMood: 'off', composerLevel: 0.32,
+    binauralMode: 'off', binauralLevel: 0.10, reverbMix: 0.25,
+    channels: Object.freeze({
+      rain: Object.freeze({ level: 0.72, x: 0.15, y: 0.26 }),
+      tide: Object.freeze({ level: 0, x: -0.14, y: 0.71 }),
+      wind: Object.freeze({ level: 0.15, x: -0.41, y: 0.57 }),
+      hearth: Object.freeze({ level: 0, x: -0.41, y: 0.39 }),
+      vinyl: Object.freeze({ level: 0, x: -0.06, y: 0.15 }),
+      chime: Object.freeze({ level: 0, x: 0.54, y: 0.35 }),
+    }),
+  }),
+  'mountain-cat': Object.freeze({
+    id: 'mountain-cat', title: '山居有猫 · 雾过青山', shortTitle: '山居有猫',
+    subtitle: 'Forest Mist & Distant Rain',
+    composerMood: 'off', composerLevel: 0.26,
+    binauralMode: 'off', binauralLevel: 0.10, reverbMix: 0.17,
+    channels: Object.freeze({
+      rain: Object.freeze({ level: 0.52, x: -0.19, y: 0.54 }),
+      tide: Object.freeze({ level: 0, x: 0.30, y: 0.65 }),
+      wind: Object.freeze({ level: 0.10, x: 0.33, y: 0.65 }),
+      hearth: Object.freeze({ level: 0, x: -0.20, y: 0.30 }),
+      vinyl: Object.freeze({ level: 0, x: 0.10, y: 0.20 }),
+      chime: Object.freeze({ level: 0, x: 0.54, y: 0.36 }),
+    }),
+  }),
 });
 
 export const SCENE_RECIPE_IDS = Object.freeze(Object.keys(SCENE_RECIPES));
@@ -659,7 +688,7 @@ export class SpatialAudioEngine {
     for (const id of SOUND_CHANNEL_IDS) {
       const rig = this._channelRigs[id];
       if (rig) {
-        rig.applySpatialState({ ...this._channels[id], anySolo }, rampSec);
+        rig.applySpatialState({ ...this._channels[id], anySolo, sceneId: this._activeSceneId }, rampSec);
       }
     }
     if (this._wetGain) {
@@ -1015,7 +1044,7 @@ export class SpatialAudioEngine {
   }
 
   /**
-   * Applies one of the 6 curated scene sound recipes with a 1.6-second smooth exponential crossfade.
+   * Applies one of the 8 curated scene sound recipes with a 1.6-second smooth exponential crossfade.
    */
   applySceneRecipe(sceneId, { durationSec = SCENE_CROSSFADE_SEC, immediate = false } = {}) {
     const recipe = SCENE_RECIPES[sceneId];

@@ -8,10 +8,11 @@
   <title>AuraSphere @@VERSION@@ · 灵境 — 交互式空间乐器、昼夜流光与心流桌面舱</title>
   <link rel="stylesheet" href="./styles/tokens.css">
   <link rel="stylesheet" href="./styles/aura.css">
+  <link rel="stylesheet" href="./styles/scene-view.css">
 </head>
-<body data-zen="false" data-has-drawer="false" data-harmonia-open="false">
+<body data-world="garden-eaves" data-zen="false" data-has-drawer="false" data-harmonia-open="false">
   <!-- Full-Bleed 60fps Generative Living World & Fluid Stardust Overlay -->
-  <canvas id="worldCanvas" aria-label="灵境实时生成式光影世界画布"></canvas>
+  <canvas id="worldCanvas" tabindex="-1" aria-label="灵境实时生成式光影世界画布"></canvas>
   <canvas id="stardustCanvas" aria-hidden="true"></canvas>
   <div class="hero-halo" id="heroHalo" aria-hidden="true"></div>
 
@@ -29,16 +30,27 @@
       <div class="brand-meta">
         <div class="brand-title-row">
           <h1 class="brand-name">AuraSphere<span class="brand-cn-suffix"> · 灵境</span></h1>
-          <span class="world-now-title" id="activeWorldTitle">京都夜雨</span>
+          <span class="world-now-title" id="activeWorldTitle">江南檐雨</span>
         </div>
-        <span class="world-now-subtitle" id="activeWorldSubtitle">金阁听雨 · 池上金影与五声泛音</span>
+        <span class="world-now-subtitle" id="activeWorldSubtitle">雨落青瓦 · 隔水一窗灯</span>
       </div>
+      <button type="button" id="scenePickerBtn" aria-label="浏览全部风景" aria-haspopup="dialog" aria-controls="scenePicker" title="浏览全部风景">
+        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
     </div>
 
     <div class="world-tabs-viewport" id="worldTabsViewport">
-      <nav id="worldTabs" role="tablist" aria-label="切换六个声景">
+      <nav id="worldTabs" role="tablist" aria-label="切换八个声景">
         <div class="pill-glider" id="worldTabsGlider" aria-hidden="true"></div>
-        <button type="button" role="tab" class="world-tab" id="worldTab-kyoto-rain" data-world="kyoto-rain" aria-selected="true">
+        <button type="button" role="tab" class="world-tab" id="worldTab-garden-eaves" data-world="garden-eaves" aria-selected="true">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M3 9c3 .8 7-1.6 9-4 2 2.4 6 4.8 9 4l-2 2H5zM7 11v7m10-7v7M4 18h16M2 21h20"/></svg>
+          <span>江南檐雨</span>
+        </button>
+        <button type="button" role="tab" class="world-tab" id="worldTab-mountain-cat" data-world="mountain-cat" aria-selected="false">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10 4.5 4l5 3q2.5-.6 5 0l5-3 .5 6a7.2 7.2 0 0 1 .8 3.2C20.8 18 17 20 12 20s-8.8-2-8.8-6.8A7.2 7.2 0 0 1 4 10Z"/><path d="M8.5 13h.1m6.8 0h.1M11.4 15.5h1.2"/></svg>
+          <span>山居有猫</span>
+        </button>
+        <button type="button" role="tab" class="world-tab" id="worldTab-kyoto-rain" data-world="kyoto-rain" aria-selected="false">
           <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19l1.5-3M12 20l1.5-3M16 19l1.5-3"/><path d="M7 14.5a4.5 4.5 0 0 1 .9-8.9A5.8 5.8 0 0 1 19 7.8a3.8 3.8 0 0 1-.8 7.5H7z"/></svg>
           <span>京都夜雨</span>
         </button>
@@ -89,6 +101,9 @@
 
   <!-- Center-Stage Adaptive Hero Widget: 24h Circadian Sky Scrubber + Tactile Rotary Flow Timer Ring -->
   <section class="liquid-pod" id="flowTimerPod" aria-label="昼夜天光时间轴与心流专注计时旋钮舱">
+    <button type="button" id="timerDetailBtn" aria-expanded="false" aria-label="展开时长和天光设置" aria-controls="timeSettings timePresets">
+      <span>调时</span><svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+    </button>
     <div class="hero-editorial">
       <span class="hero-greeting" id="heroGreeting">夜色静谧 · 静谧冥思</span>
       <div class="hero-circadian-meta">
@@ -97,7 +112,7 @@
       </div>
     </div>
 
-    <div class="circadian-pod-strip" aria-label="24小时昼夜天光色温控制">
+    <div id="timeSettings" class="circadian-pod-strip" aria-label="24小时昼夜天光色温控制">
       <input type="range" class="circadian-slider" id="circadianSlider" min="0" max="1439" step="1" value="1290" aria-label="24小时昼夜天光时间轴">
       <div class="circadian-presets-row" role="group" aria-label="四时昼夜天光预设">
         <button type="button" class="circadian-chip" data-circadian-preset="dawn" aria-pressed="false">晨曦</button>
@@ -116,7 +131,7 @@
       </div>
     </div>
 
-    <div class="timer-presets" role="group" aria-label="快捷心流时长预设">
+    <div id="timePresets" class="timer-presets" role="group" aria-label="快捷心流时长预设">
       <button type="button" class="preset-chip" data-preset-min="25" aria-pressed="true">25m 心流</button>
       <button type="button" class="preset-chip" data-preset-min="45" aria-pressed="false">45m 深潜</button>
       <button type="button" class="preset-chip" data-preset-min="15" aria-pressed="false">15m 小憩</button>
@@ -450,11 +465,36 @@
     </button>
   </div>
 
-  <!-- Zero-Chrome Zen Cinema Exit Pill -->
-  <button type="button" class="zen-exit-pill" id="zenExitBtn" inert aria-label="退出沉浸无界模式 (Esc 或 Z)">
-    <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
-    <span>Esc / Z · 退出沉浸</span>
-  </button>
+  <!-- Immersive transport. The last interaction starts a short, cancellable fade. -->
+  <div id="zenControls" role="group" aria-label="沉浸控制" inert>
+    <button id="zenPlayBtn" type="button" aria-label="开启声景" aria-pressed="false">
+      <svg class="svg-icon" id="zenPlayIcon" viewBox="0 0 24 24" aria-hidden="true"></svg>
+    </button>
+    <button id="zenPrevBtn" type="button" aria-label="上一景" title="上一景（←）">
+      <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg>
+    </button>
+    <button id="zenScenesBtn" type="button" aria-haspopup="dialog" aria-controls="scenePicker" title="浏览全部风景">
+      <span id="zenTitle" aria-live="polite">江南檐雨</span>
+      <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+    </button>
+    <button id="zenNextBtn" type="button" aria-label="下一景" title="下一景（→）">
+      <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg>
+    </button>
+    <button id="zenExitBtn" type="button" aria-label="退出沉浸模式 (Esc 或 Z)" title="退出沉浸（Esc 或 Z）">
+      <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+      <span>退出</span>
+    </button>
+  </div>
+
+  <dialog id="scenePicker" class="aura-modal" aria-labelledby="sceneGalleryHeading">
+    <header>
+      <h2 id="sceneGalleryHeading">选一处风景</h2>
+      <button type="button" class="btn-icon-soft" id="sceneCloseBtn" aria-label="关闭风景选择">
+        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6"/></svg>
+      </button>
+    </header>
+    <div id="sceneGrid"></div>
+  </dialog>
 
   <!-- ⌘K / Ctrl+K Spotlight Command Palette -->
   <dialog class="aura-modal" id="cmdModal" aria-label="灵境全局快捷指令检索">

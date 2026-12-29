@@ -38,6 +38,16 @@ flat in float shapeRatio;
 out vec4 field;
 void main() {
   float a = wave.x;
+  if (a < -1.5) {
+    // The closest defocused droplets have a bright edge facing the sky,
+    // a heavier head and a softer trail as they accelerate.
+    float lobe = exp(-(d.y-0.31)*(d.y-0.31)*10.89);
+    float edge = smoothstep(0.0,0.13,d.y)*(1.0-smoothstep(0.38,1.0,d.y));
+    float body = 1.0-smoothstep(0.0,0.55+0.42*lobe,abs(d.x+0.04));
+    float rim = exp(-(d.x+0.38)*(d.x+0.38)*12.96);
+    field = vec4(0.0,0.0,edge*body*(0.45+0.36*rim+0.4*lobe)*wave.z,0.0);
+    return;
+  }
   if (a < 0.0) {
     // A short photographic exposure. Both ends fall off, with a soft
     // trailing edge and more defocus in the near field.
@@ -106,8 +116,8 @@ export function createPondPass(gl, compileShader) {
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.activeTexture(gl.TEXTURE0);
   const pass = {
-    render(t,frame,ripples,blooms) {
-      const used = pondFrame(data,t,frame,ripples,blooms);
+    render(t,frame,ripples,blooms,garden) {
+      const used = pondFrame(data,t,frame,ripples,blooms,garden);
       gl.bindFramebuffer(gl.FRAMEBUFFER,target);
       gl.viewport(0,0,W,H*2);
       gl.clearColor(0,0,0,0);

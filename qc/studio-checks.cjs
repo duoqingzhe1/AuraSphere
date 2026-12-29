@@ -1,3 +1,4 @@
+const { capture } = require('./browser.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
@@ -11,7 +12,7 @@ module.exports = async function checkStudio(page, url, dir, checkBounds, audit) 
       .map(a => a.finished.catch(() => {}))));
     await page.waitForTimeout(80);
   };
-  const snap = file => page.screenshot({ path: path.join(dir, file + '.png') });
+  const snap = file => capture(page, { path: path.join(dir, file + '.png') });
   const focus = () => page.evaluate(() => document.activeElement?.id);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(url);
@@ -23,6 +24,10 @@ module.exports = async function checkStudio(page, url, dir, checkBounds, audit) 
   const matrix = [];
   for (const [width, height] of [[390, 844], [1920, 1080], [1440, 900]]) {
     await page.setViewportSize({ width, height });
+    if (width === 390) {
+      await page.click('#timerDetailBtn[aria-expanded="false"]');
+      await settle();
+    }
     for (const theme of ['obsidian', 'mist']) {
       if ((await state()).theme !== theme) await click('#themeBtn');
       await settle();
@@ -84,8 +89,12 @@ module.exports = async function checkStudio(page, url, dir, checkBounds, audit) 
   await click('#worldTab-kyoto-rain');
   await key('End');
   assert.equal((await state()).worldId, 'neotokyo-glass');
-  await key('ArrowRight');
-  assert.equal((await state()).worldId, 'kyoto-rain');
+  for (const id of ['garden-eaves','mountain-cat','kyoto-rain']) {
+    await key('ArrowRight');
+    assert.equal((await state()).worldId, id);
+  }
+  await key('Home');
+  assert.equal((await state()).worldId, 'garden-eaves');
   await key('ArrowLeft');
   assert.equal((await state()).worldId, 'neotokyo-glass');
   await click('#timerToggleBtn');

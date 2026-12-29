@@ -1,4 +1,4 @@
-// esbuild turns the selected six assets into data URIs. Neither paths nor fetches
+// esbuild turns the selected assets into data URIs. Neither paths nor fetches
 // are needed by the release HTML, including when opened from the file system.
 import kyoto from '../scenes/kyoto-rain.webp';
 import aurora from '../scenes/aurora-fjord.webp';
@@ -7,6 +7,9 @@ import coast from '../scenes/golden-coast.webp';
 import hearth from '../scenes/alpine-hearth.webp';
 import glass from '../scenes/neotokyo-glass.webp';
 
+import garden from '../scenes/garden-eaves.webp';
+import mountains from '../scenes/mountain-cat.webp';
+
 const sources = {
   'kyoto-rain': kyoto,
   'aurora-fjord': aurora,
@@ -14,6 +17,8 @@ const sources = {
   'golden-coast': coast,
   'alpine-hearth': hearth,
   'neotokyo-glass': glass,
+  'garden-eaves': garden,
+  'mountain-cat': mountains,
 };
 
 export async function loadScenePhotos() {

@@ -6,7 +6,7 @@ import { encodeRecipe, decodeRecipe } from '../src/ui/mix-recipe.mjs';
 import { dayKey, focusStats, addSession } from '../src/ui/focus-history.mjs';
 import { placeRadarLabels } from '../src/ui/spatial-radar-dial.mjs';
 
-test('compact recipes round-trip six worlds, voices, moods, modes and the full spatial mix', () => {
+test('compact recipes round-trip eight worlds, voices, moods, modes and the full spatial mix', () => {
   const engine = new SpatialAudioEngine();
   for (const [i, scene] of SCENE_RECIPE_IDS.entries()) {
     engine.applySceneRecipe(scene, { immediate: true });

@@ -214,6 +214,38 @@ export function synthesizeColoredNoise(
   return out;
 }
 
+// A drop striking a wet surface starts with a short broadband impact,
+// followed by a much quieter spray. No sustained pitched tone. Seeded
+// variants can be cached and reused without allocating sample buffers at
+// every contact. Window glass rounds off the attack and high frequencies.
+export function synthesizeRainContact(sampleRate, seed, indoors = false) {
+  const sr = Math.max(8000, Math.floor(sampleRate));
+  const random = createSeededRng(seed);
+  const wet = random();
+  const body = (indoors ? 710 : 1530) + wet*(indoors ? 420 : 1940);
+  const slow = 1 - Math.exp(-2*Math.PI*(indoors ? 185 : 340)/sr);
+  const fast = 1 - Math.exp(-2*Math.PI*body/sr);
+  const decay = 0.008 + random()*0.013;
+  const delay = 0.008 + random()*0.017;
+  const duration = 0.140;
+  const out = new Float32Array(Math.ceil(sr*duration));
+  let lo = 0, hi = 0, damp = 0;
+  for (let i=0; i<out.length; i++) {
+    const seconds = i/sr;
+    const n = 2*random()-1;
+    hi += fast*(n-hi);
+    lo += slow*(n-lo);
+    damp += fast*(hi-lo-damp);
+    const attack = 1-Math.exp(-seconds/(indoors ? 0.002 : 0.0008));
+    const sprayAge = Math.max(0,seconds-delay);
+    const spray = 38*sprayAge*Math.exp(-sprayAge/0.018);
+    const env = attack*Math.exp(-seconds/decay)+spray*(0.32+wet*0.72);
+    const end = Math.min(1,(out.length-1-i)/(0.012*sr));
+    out[i] = Math.tanh((indoors ? damp*0.84 : (hi-lo)*0.7+damp*0.52)*env)*end;
+  }
+  return out;
+}
+
 /**
  * Modal water droplet ping (800..2600 Hz) with upward bubble-cavitation chirp.
  */
@@ -407,6 +439,32 @@ function createStereoPanStage(ctx) {
   };
 }
 
+// Uncorrelated, short, wet impacts scattered across a circular buffer.
+// Drawing each tail through the seam avoids both clicks and a periodic dip.
+// Separate lengths, rates and seeds keep the two sides from drifting in sync.
+export function rainScatter(sr, lengthSec, seed) {
+  const samples = new Float32Array(Math.ceil(sr*lengthSec));
+  const rng = createSeededRng(seed);
+  for (let j=0; j<lengthSec*227; j++) {
+    const at = Math.floor(rng()*samples.length);
+    const fine = rng();
+    const decay = (0.0031+0.0057*(1-fine))*sr;
+    const gain = 0.076+0.39*rng()**3;
+    const k = 1-Math.exp(-2*Math.PI*(970+fine*4700)/sr);
+    const end = Math.ceil(5.3*decay);
+    let smooth = 0, low = 0, env = gain, attack = gain;
+    const fall = Math.exp(-1/decay), rise = Math.exp(-13/decay);
+    for (let i=0;i<end;i++) {
+      smooth += k*(2*rng()-1-smooth);
+      low += k*0.36*(smooth-low);
+      samples[(at+i)%samples.length] += (smooth-low)*(env-attack);
+      env *= fall;
+      attack *= rise;
+    }
+  }
+  return samples;
+}
+
 export function createSharedNoiseBank(ctx) {
   const sr = ctx.sampleRate;
   const makeBuf = (arr) => {
@@ -468,6 +526,8 @@ export function createFoleyChannelRig(
   let windPhaseA = rng() * Math.PI * 2;
   let windPhaseB = rng() * Math.PI * 2;
   let lastWindChimeAt = 0;
+  let shelter = null, rainTone = null;
+  const contacts = new Map();
 
   const startLoop = (buf, rate = 1.0) => {
     const s = createLoopSource(ctx, buf, rate);
@@ -517,9 +577,53 @@ export function createFoleyChannelRig(
     mistLp.frequency.value = 1650;
     const mistGain = ctx.createGain();
     mistGain.gain.value = 0.24;
-    mistSrc.connect(mistLp);
+    const mistHp = ctx.createBiquadFilter();
+    mistHp.type = 'highpass';
+    mistHp.Q.value = 0.57;
+    mistHp.frequency.value = 12;
+    mistSrc.connect(mistHp);
+    mistHp.connect(mistLp);
     mistLp.connect(mistGain);
     mistGain.connect(channelSum);
+    const scattered = ctx.createGain();
+    scattered.gain.value = 0;
+    const behindGlass = ctx.createBiquadFilter();
+    behindGlass.type = 'lowpass';
+    behindGlass.frequency.value = 7600;
+    behindGlass.Q.value = 0.43;
+    scattered.connect(behindGlass);
+    behindGlass.connect(channelSum);
+    let rainBedStarted = false;
+    const addScatter = (pan, period, seed, rate) => {
+      const data = rainScatter(ctx.sampleRate,period,seed);
+      const track = ctx.createBuffer(1,data.length,ctx.sampleRate);
+      track.getChannelData(0).set(data);
+      const stage = createStereoPanStage(ctx);
+      stage.setPan(pan,ctx.currentTime,0.03);
+      startLoop(track,rate).connect(stage.input);
+      stage.output.connect(scattered);
+    };
+    rainTone = (next, now) => {
+      if (shelter === next) return;
+      shelter = next;
+      const inside = next === 'mountain-cat';
+      const outside = next === 'garden-eaves';
+      if (!rainBedStarted && (inside || outside)) {
+        addScatter(-0.86,6.73,63711,0.948);
+        addScatter(0.82,8.51,13859,1.026);
+        rainBedStarted = true;
+      }
+      // Roll off the deep rumble from velvet noise before the room send.
+      mistHp.frequency.setTargetAtTime(inside ? 95 : outside ? 126 : 12,now,0.32);
+      mistGain.gain.setTargetAtTime(inside ? 0.102 : outside ? 0.078 : 0.24,now,0.35);
+      bedGain.gain.setTargetAtTime(inside ? 0.33 : outside ? 0.28 : 0.48,now,0.35);
+      scattered.gain.setTargetAtTime(inside ? 0.404 : outside ? 0.46 : 0,now,0.39);
+      behindGlass.frequency.setTargetAtTime(inside ? 2430 : 6800,now,0.32);
+      bodyBp.frequency.setTargetAtTime(inside ? 585 : outside ? 1160 : 820, now, 0.38);
+      canopyLp.frequency.setTargetAtTime(inside ? 1540 : outside ? 4570 : 3400, now, 0.38);
+      mistLp.frequency.setTargetAtTime(inside ? 985 : outside ? 2320 : 1650, now, 0.38);
+      nextEventAt = now + 0.15 + rng()*0.25;
+    };
   } else if (channelId === 'tide') {
     // Dual slow-LFO phase-offset stereo wave surf + deep sub-aquatic warmth
     const surfLeft = startLoop(noiseBank.pinkB, 0.92);
@@ -675,6 +779,25 @@ export function createFoleyChannelRig(
   }
 
   function triggerDroplet(now, freqHz, velocity = 0.4) {
+    const inside = shelter === 'mountain-cat';
+    if (inside || shelter === 'garden-eaves') {
+      const index = Math.floor(rng()*12) + (inside ? 12 : 0);
+      if (!contacts.has(index)) {
+        const data = synthesizeRainContact(ctx.sampleRate, 5379+index*711, inside);
+        const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+        buf.getChannelData(0).set(data);
+        contacts.set(index,buf);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = contacts.get(index);
+      src.playbackRate.value = 0.8 + rng()*0.42;
+      const gain = ctx.createGain();
+      gain.gain.value = clamp(velocity,0.05,0.85)*(inside ? 0.42 : 0.30);
+      src.connect(gain);
+      gain.connect(channelSum);
+      src.start(now);
+      return;
+    }
     const samples = synthesizeDropletPing(ctx.sampleRate, freqHz);
     const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
     buf.getChannelData(0).set(samples);
@@ -748,6 +871,7 @@ export function createFoleyChannelRig(
       currentSpatial = computeSpatialAcousticParams(state);
       const now = ctx.currentTime;
       const tau = Math.max(0.015, rampSec * 0.35);
+      rainTone?.(state.sceneId || null, now);
       airFilter.frequency.setTargetAtTime(currentSpatial.airCutoffHz, now, tau);
       panStage.setPan(currentSpatial.pan, now, tau);
       directGainNode.gain.setTargetAtTime(currentSpatial.directGain, now, tau);
@@ -772,12 +896,13 @@ export function createFoleyChannelRig(
       if (nowSec < nextEventAt) return;
 
       if (channelId === 'rain') {
-        const drops = rng() < 0.28 ? 2 : 1;
+        const inside = shelter === 'mountain-cat';
+        const drops = rng() < (inside ? 0.12 : 0.28) ? 2 : 1;
         for (let d = 0; d < drops; d += 1) {
           const freq = 820 + Math.pow(rng(), 1.35) * 1760; // 820..2580 Hz
           triggerDroplet(nowSec + d * (0.03 + rng() * 0.06), freq, 0.25 + rng() * 0.45);
         }
-        nextEventAt = nowSec + 0.11 + rng() * 0.34;
+        nextEventAt = nowSec + (inside ? 0.27 + rng()*0.92 : 0.11 + rng()*0.34);
       } else if (channelId === 'hearth') {
         const cluster = rng() < 0.32 ? 2 + Math.floor(rng() * 2) : 1;
         for (let c = 0; c < cluster; c += 1) {

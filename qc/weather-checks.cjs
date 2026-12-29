@@ -23,7 +23,7 @@ const assert = require('node:assert/strict');
       await page.waitForFunction(() => !!window.__AURASPHERE__);
       for (const reducedMotion of ['no-preference','reduce']) {
         await page.emulateMedia({reducedMotion});
-        for (const id of ['kyoto-rain','neotokyo-glass']) {
+        for (const id of ['kyoto-rain','neotokyo-glass','garden-eaves','mountain-cat']) {
           const result = await page.evaluate(async id => {
             const api = window.__AURASPHERE__;
             api.setWorld(id, {immediate:true});
@@ -61,7 +61,7 @@ const assert = require('node:assert/strict');
           if (result.reduced) assert.equal(result.changed,0);
           else {
             assert.ok(result.changed > 700);
-            if (id === 'kyoto-rain') {
+            if (id === 'kyoto-rain' || id === 'garden-eaves') {
               assert.ok(result.falling > 250, 'Streaks should be visible above the bank');
               assert.ok(result.water > 700, 'Reflections should move on the pond');
             }

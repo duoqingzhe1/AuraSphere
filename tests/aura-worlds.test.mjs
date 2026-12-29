@@ -166,10 +166,12 @@ test('WORLD_SCENES metadata completeness and GLSL ES 3.00 contract', () => {
     'abyssal-glow',
     'golden-coast',
     'alpine-hearth',
-    'neotokyo-glass'
+    'neotokyo-glass',
+    'garden-eaves',
+    'mountain-cat'
   ];
 
-  assert.equal(WORLD_SCENES.length, 6);
+  assert.equal(WORLD_SCENES.length, 8);
   assert.deepEqual(WORLD_SCENE_IDS, expectedIds);
 
   const hexColorRe = /^#[0-9a-fA-F]{6}$/;
@@ -309,7 +311,7 @@ test('LivingWorldRenderer 1.8s dual-scene crossfade, reduced-motion pacing, WebG
   assert.ok(glCanvas.drawCalls.some((c) => c.op === 'drawArrays' && c.count === 3));
   glRenderer.destroy();
 
-  // 3. Canvas2D procedural fallback across all 6 worlds
+  // 3. Canvas2D procedural fallback across all 8 worlds
   const c2d = createMockCanvas2D(1440, 900);
   const fallbackRenderer = new LivingWorldRenderer(c2d, { worldId: 'kyoto-rain', forceCanvas2D: true });
   assert.equal(fallbackRenderer.getState().backend, 'canvas2d');
@@ -618,7 +620,7 @@ test('computeCircadianProfile 24h periodic closure, C1 continuity, 4 presets, an
   assert.equal(ctrl.getState().phaseId, 'midnight');
 });
 
-test('BloomRingBuffer 6-slot circular eviction, pitch modulation, and 6-world GLSL 2.0 shader contract', () => {
+test('BloomRingBuffer 6-slot circular eviction, pitch modulation, and 8-world GLSL 2.0 shader contract', () => {
   const blooms = new BloomRingBuffer(6, 3.2);
   for (let i = 0; i < 6; i += 1) {
     blooms.push(0.1 + i * 0.1, 0.3, 0.5, 1.0, i * 0.1);
@@ -653,10 +655,10 @@ test('BloomRingBuffer 6-slot circular eviction, pitch modulation, and 6-world GL
     assert.equal(expired[i * 4 + 3], 0);
   }
 
-  // Verify all 6 lazy scene shaders declare 2.0 uniforms & distinct evalWorldHarmoniaBloom functions
-  assert.equal(SCENE_FRAGMENT_SHADERS.length, 6);
+  // Verify all 8 lazy scene shaders declare 2.0 uniforms & distinct evalWorldHarmoniaBloom functions
+  assert.equal(SCENE_FRAGMENT_SHADERS.length, 8);
   const bloomBodies = new Set();
-  for (let idx = 0; idx < 6; idx += 1) {
+  for (let idx = 0; idx < 8; idx += 1) {
     const src = SCENE_FRAGMENT_SHADERS[idx];
     assert.ok(src.startsWith('#version 300 es\n'));
     assert.ok(src.includes('uniform vec4 u_blooms[6];'));
@@ -669,7 +671,7 @@ test('BloomRingBuffer 6-slot circular eviction, pitch modulation, and 6-world GL
     assert.ok(match, `Scene ${idx} must define evalWorldHarmoniaBloom before renderScene`);
     bloomBodies.add(match[0]);
   }
-  assert.equal(bloomBodies.size, 6, 'All 6 worlds must feature unique Harmonia bloom shaders');
+  assert.equal(bloomBodies.size, 8, 'All 8 worlds must feature unique Harmonia bloom shaders');
 });
 
 test('StardustTrailRenderer 128-slot particle pool, 22-node Bezier ribbon, and prefers-reduced-motion restraint', () => {
@@ -775,7 +777,7 @@ test('LivingWorldRenderer 2.0 circadian tint, Harmonia blooms, sleep brightness 
   assert.equal(glCanvas.uniformValues.get('u_sleepDim'), 0);
   renderer.destroy();
 
-  // Canvas2D fallback renders all 6 world blooms and fades to pure black (#000000) at sleepBrightness = 0
+  // Canvas2D fallback renders all 8 world blooms and fades to pure black (#000000) at sleepBrightness = 0
   const c2d = createMockCanvas2D(1280, 800);
   const fallback = new LivingWorldRenderer(c2d, { worldId: 'kyoto-rain', forceCanvas2D: true });
   for (const worldId of WORLD_SCENE_IDS) {

@@ -1,5 +1,5 @@
 /**
- * Purpose: Headless Edge 2x Retina E2E, Spatial Instrument/Circadian/Sleep Functional & 24-Point Consumer Design Audit Suite for AuraSphere 2.1.3
+ * Purpose: Headless Edge 2x Retina E2E, Spatial Instrument/Circadian/Sleep Functional & 24-Point Consumer Design Audit Suite for AuraSphere 2.2.0
  * Input: Single-file offline bundle `dist/index.html` loaded strictly via `file://` protocol
  * Output: Structured JSON audit report + 19 high-DPI (deviceScaleFactor=2) Retina PNG screenshots
  * Run: `node qc/aurasphere-e2e.cjs [path/to/dist/index.html]`
@@ -8,7 +8,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { loadPlaywright, resolveEdgePath } = require('./browser.cjs');
+const { loadPlaywright, resolveEdgePath, capture } = require('./browser.cjs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -331,7 +331,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     const bootMs = Date.now() - bootT0;
     const engine = await page.evaluate(() => window.__AURASPHERE__.getState().worldEngine);
     assert.equal(engine.backend, 'webgl2');
-    assert.equal(engine.photosLoaded, 6);
+    assert.equal(engine.photosLoaded, 8);
     assert.ok(engine.hasPhoto);
     assert.ok(engine.shaderMs < 1000, 'Initial WebGL2 compile and link: ' + engine.shaderMs + ' ms (budget < 1000 ms)');
     assert.ok(bootMs < 4500, `Boot + WebGL2 shader compile took too long: ${bootMs}ms (must be < 4500ms)`);
@@ -339,7 +339,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     await page.evaluate(() => (document.fonts ? document.fonts.ready : Promise.resolve()));
     await page.waitForTimeout(300);
 
-    await assertZeroOverflowAndSpatialBounds(page, '1440x900 Obsidian Kyoto Rain Hero', true);
+    await assertZeroOverflowAndSpatialBounds(page, '1440x900 Obsidian Jiangnan Hero', true);
     const obsidianAudit = await auditConsumerOpticalGates(page, 'obsidian');
     assert.ok(
       obsidianAudit.livingWorldUnobstructedPct >= 79,
@@ -387,7 +387,7 @@ async function auditConsumerOpticalGates(page, themeName) {
 
     await page.waitForTimeout(120);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '01_kyoto_rain_obsidian_hero_circadian_1440.png') });
+    await capture(page, { path: path.join(shotDir, '01_garden_eaves_obsidian_hero_circadian_1440.png') });
 
     // 2. Full-Time Keyboard A-K Improvisation + Harmonia 8-String Pad Glissando & 6-World Blooms + Shot 02
     await page.keyboard.press('a');
@@ -421,9 +421,9 @@ async function auditConsumerOpticalGates(page, themeName) {
     assert.ok(glissandoState.strumCount >= 4, `Expected Glissando strumCount >= 4, got ${glissandoState.strumCount}`);
     assert.equal(glissandoState.lastNote.index, 7, 'Glissando sweep should reach string index 7 (K)');
 
-    // Traverse all 6 worlds verifying worldEngine.activeBlooms >= 1 & zero subtitle truncation / zero overlap
+    // Traverse all 8 worlds verifying worldEngine.activeBlooms >= 1 & zero subtitle truncation / zero overlap
     const worldBloomCounts = {};
-    for (const wId of ['kyoto-rain', 'aurora-fjord', 'abyssal-glow', 'golden-coast', 'alpine-hearth', 'neotokyo-glass']) {
+    for (const wId of ['garden-eaves', 'mountain-cat', 'kyoto-rain', 'aurora-fjord', 'abyssal-glow', 'golden-coast', 'alpine-hearth', 'neotokyo-glass']) {
       await page.click(`#worldTab-${wId}`);
       await page.evaluate((id) => {
         window.__AURASPHERE__.setWorld(id, { immediate: true });
@@ -458,7 +458,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     });
     await page.waitForTimeout(100);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '02_aurora_fjord_harmonia_meteor_bloom_1440.png') });
+    await capture(page, { path: path.join(shotDir, '02_aurora_fjord_harmonia_meteor_bloom_1440.png') });
 
     // 3. Simultaneous Harmonia Pad + Right-Side 360° Spatial Mixer Zero-Overlap Audit on Kyoto Rain (Shot 03)
     await page.evaluate(() => {
@@ -517,7 +517,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     await page.waitForTimeout(100);
     await assertZeroOverflowAndSpatialBounds(page, '1440x900 Kyoto Harmonia + Mixer Simultaneous', false);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '03_kyoto_rain_harmonia_fireflies_mixer_1440.png') });
+    await capture(page, { path: path.join(shotDir, '03_kyoto_rain_harmonia_fireflies_mixer_1440.png') });
 
     // Close Mixer & Harmonia via P key and Escape
     await page.keyboard.press('p');
@@ -585,7 +585,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     await page.waitForTimeout(120);
     await assertZeroOverflowAndSpatialBounds(page, '1440x900 Dawn 06:00 Kyoto Mist', true);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '04_circadian_dawn_0600_kyoto_mist_1440.png') });
+    await capture(page, { path: path.join(shotDir, '04_circadian_dawn_0600_kyoto_mist_1440.png') });
 
     await page.evaluate(() => window.__AURASPHERE__.setWorld('golden-coast', { immediate: true }));
     await page.click('[data-circadian-preset="golden"]');
@@ -605,7 +605,7 @@ async function auditConsumerOpticalGates(page, themeName) {
 
     await assertZeroOverflowAndSpatialBounds(page, '1440x900 Golden 17:45 Coast Mist', true);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '05_circadian_golden_1745_coast_mist_1440.png') });
+    await capture(page, { path: path.join(shotDir, '05_circadian_golden_1745_coast_mist_1440.png') });
 
     // Switch back to Obsidian Spatial theme
     await page.click('#themeBtn');
@@ -629,7 +629,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     assert.equal(sleepInitial.display, '30:00');
     await assertZeroOverflowAndSpatialBounds(page, '1440x900 Abyssal Breath + Sleep Ritual', false);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '06_abyssal_glow_breathing_sleep_ritual_1440.png') });
+    await capture(page, { path: path.join(shotDir, '06_abyssal_glow_breathing_sleep_ritual_1440.png') });
 
     // Advance sleep ritual halfway (900s = 15m) and verify exponential audio & brightness decay + Shot 07
     const sleepMid = await page.evaluate(() => {
@@ -651,7 +651,7 @@ async function auditConsumerOpticalGates(page, themeName) {
 
     await page.waitForTimeout(160);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '07_sleep_fadeout_mid_dimming_veil_1440.png') });
+    await capture(page, { path: path.join(shotDir, '07_sleep_fadeout_mid_dimming_veil_1440.png') });
 
     // Advance remaining 900s -> 00:00 completion: exact 0.0 zeroing, audio auto-pause, and gentle wake
     const sleepDone = await page.evaluate(() => {
@@ -697,7 +697,7 @@ async function auditConsumerOpticalGates(page, themeName) {
 
     await assertZeroOverflowAndSpatialBounds(page, '1440x900 Alpine Hearth Harmonia + Journal', false);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '08_alpine_hearth_harmonia_embers_journal_1440.png') });
+    await capture(page, { path: path.join(shotDir, '08_alpine_hearth_harmonia_embers_journal_1440.png') });
 
     // Reload page and verify thought capsule & saved custom mix persist locally across refresh
     await page.reload();
@@ -758,7 +758,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     assert.ok(postcardCheck.meta.circadianLabel.includes('17:45'), `Expected circadianLabel with 17:45, got ${postcardCheck.meta.circadianLabel}`);
 
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '09_sonic_postcard_v2_1600x1000_modal_1440.png') });
+    await capture(page, { path: path.join(shotDir, '09_sonic_postcard_v2_1600x1000_modal_1440.png') });
 
     const postcardDlPromise = page.waitForEvent('download');
     await page.click('#downloadPostcardBtn');
@@ -786,7 +786,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     await page.waitForTimeout(180);
 
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '10_neotokyo_bokeh_spotlight_cmdk_1440.png') });
+    await capture(page, { path: path.join(shotDir, '10_neotokyo_bokeh_spotlight_cmdk_1440.png') });
 
     // Execute a 2.0 command via Spotlight ('琉璃琴') & verify single-press Escape focus restoration
     await page.fill('#cmdInput', '琉璃琴');
@@ -839,7 +839,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     );
     await page.waitForTimeout(120);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '11_zen_cinema_stardust_aurora_1920.png') });
+    await capture(page, { path: path.join(shotDir, '11_zen_cinema_stardust_aurora_1920.png') });
 
     await page.keyboard.press('Escape');
     await page.waitForTimeout(260);
@@ -905,7 +905,7 @@ async function auditConsumerOpticalGates(page, themeName) {
     await page.waitForTimeout(100);
     await assertZeroOverflowAndSpatialBounds(page, '390x844 Mobile Harmonia Touch Pad', false);
     await hideToast(page);
-    await page.screenshot({ path: path.join(shotDir, '12_mobile_390_harmonia_touch_pad.png') });
+    await capture(page, { path: path.join(shotDir, '12_mobile_390_harmonia_touch_pad.png') });
 
     // Verify bidirectional mobile mutual exclusion:
     // 1) Tapping #openMixerBtn while #harmoniaPod is open auto-closes #harmoniaPod

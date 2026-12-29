@@ -1,0 +1,296 @@
+/* Keep the room, the lit windows and the falling water visible at rest. */
+html[data-theme="obsidian"] body:is([data-world="garden-eaves"], [data-world="mountain-cat"]) {
+  --pod-bg: rgba(16,25,25,.70);
+  --rail-bg: rgba(14,24,23,.68);
+  --inset: rgba(8,19,18,.18);
+  --shine: rgba(239,251,241,.1);
+  --glass-glow: rgba(203,243,229,.19);
+  --glass-pearl: rgba(242,251,241,.62);
+  --glass-shade: rgba(1,10,10,.20);
+  --accent-jade: #a5f4dd;
+  --ink-secondary: #cfddd9;
+  --clock-bg: rgba(4,32,30,.68);
+  --facet: rgba(213,224,206,.06);
+}
+@media (min-width: 980px) and (min-height: 601px) {
+  body:is([data-world="garden-eaves"], [data-world="mountain-cat"], [data-world="kyoto-rain"], [data-world="neotokyo-glass"]) {
+    --scene-offset: calc(clamp(202px, 19vw, 370px) - 50vw);
+  }
+  body:not([data-zen="true"]) :is(#flowTimerPod,.hero-halo) {
+    transform: translate3d(calc(-50% + var(--scene-offset, 0px)), -50%,0);
+  }
+  body[data-has-drawer="true"]:not([data-zen="true"]) :is(#flowTimerPod,.hero-halo) {
+    transform: translate3d(calc(-50% + var(--scene-offset, -1 * var(--shift))),-50%,0);
+  }
+  body[data-zen="true"] :is(#flowTimerPod,.hero-halo) {
+    transform: translate3d(calc(-50% + var(--scene-offset, 0px)), -48%,0) scale(.97);
+  }
+}
+.brand-cluster { position: relative; padding-right: 21px; }
+#scenePickerBtn {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border-radius: 22px;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--ink-secondary);
+  min-height: 100%;
+  padding: 0 1px;
+}
+#scenePickerBtn:hover { color: var(--accent-jade); }
+#scenePickerBtn:focus-visible { outline-offset: -2px; }
+@media (max-width:768px) {
+  #scenePickerBtn:focus-visible { border-radius: 12px; }
+}
+#topBar { gap: 10px; }
+@media (max-width: 1499px) {
+  #topBar .kbd-pill { display: none; }
+  .world-tab { padding-inline: 10px; }
+}
+@media (max-width: 1379px) {
+  #topBar .util-label { display: none; }
+  .world-tab { padding-inline: 8px; }
+}
+@media (min-width: 769px) and (max-width: 1120px) {
+  .world-tab { padding-inline: 7px; }
+  .world-tab .svg-icon { display: none; }
+  .brand-cn-suffix { display: none; }
+  #topBar { gap: 5px; }
+}
+@media (max-width: 768px) {
+  .brand-cluster { min-height: 44px; padding-right: 16px; gap: 6px; }
+  #topBar { gap: 6px; }
+  #scenePickerBtn { min-width: 44px; min-height: 44px; padding: 0; }
+}
+@media (max-width: 359px) {
+  .world-tab .svg-icon { display: none; }
+  .brand-name { font-size: 12px; }
+}
+
+#scenePicker {
+  width: min(956px, calc(100vw - 32px));
+  max-width: none;
+  padding: 16px 22px 22px;
+  overflow: auto;
+  max-height: calc(100dvh - 40px);
+  scrollbar-width: thin;
+}
+#scenePicker header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+#scenePicker h2 { font-size: 18px; letter-spacing: .035em; font-weight: 600; margin: 0; }
+#sceneCloseBtn { width: 44px; height: 44px; border-radius: 50%; }
+#sceneGrid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 13px; }
+.scene-card {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  background-color: #16282b;
+  color: white;
+  aspect-ratio: 1.44;
+  border-radius: 16px;
+  text-align: start;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 13px 14px;
+}
+.scene-card img, .scene-card::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.scene-card[data-scene="golden-coast"] img,
+.scene-card[data-scene="alpine-hearth"] img,
+.scene-card[data-scene="abyssal-glow"] img { object-position: 18% 50%; }
+.scene-card[data-scene="kyoto-rain"] img,
+.scene-card[data-scene="neotokyo-glass"] img { object-position: 86% 50%; }
+.scene-card::before {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(0deg,rgba(4,12,16,.8),rgba(4,12,16,.23) 29%,transparent 55%);
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+}
+.scene-card span { font-size: 14px; font-weight: 550; letter-spacing: .08em; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.scene-card[aria-pressed="true"]::before { box-shadow: inset 0 0 0 2px #bbf6e7; }
+.scene-card[aria-pressed="true"]::after {
+  content: '✓';
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+  font-weight: 700;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  border-radius: 50%;
+  color: #0a322d;
+  background: #bbf6e7;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .scene-card img { transition: transform 520ms var(--ease-out-quint); }
+  .scene-card:hover img { transform: scale(1.045); }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  #sceneGrid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  #scenePicker { padding: 10px 12px 14px; width: calc(100vw - 20px); }
+  #scenePicker header { margin: 0 1px 10px 4px; }
+  .scene-card { aspect-ratio: 1.30; padding: 10px; border-radius: 12px; }
+  .scene-card span { font-size: 13px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #scenePicker { padding: 6px 14px 14px; max-height: calc(100dvh - 16px); }
+  #scenePicker header { margin-bottom: 4px; }
+  .scene-card { aspect-ratio: 1.56; padding: 7px; }
+}
+
+#zenControls {
+  display: flex;
+  align-items: center;
+  position: fixed;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  gap: 4px;
+  padding: 5px;
+  border-radius: 40px;
+  background: var(--rail-bg);
+  border: 1px solid var(--rim);
+  box-shadow: var(--pod-shadow), inset 0 1px 2px var(--glass-glow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  transform: translate3d(-50%, 10px, 0);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 48;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #zenControls { transition: opacity .44s ease, transform .44s var(--ease-out-quint); }
+}
+body[data-zen="true"]:not([data-still="true"]) #zenControls {
+  transform: translate3d(-50%, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+body[data-zen="true"] #worldCanvas { cursor: default; touch-action: none; outline: none; }
+body[data-zen="true"][data-still="true"] #worldCanvas { cursor: none; }
+body[data-zen="true"] #stardustCanvas { visibility: hidden; }
+#zenControls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  height: 44px;
+  background: transparent;
+  color: var(--ink-primary);
+  border-radius: 22px;
+  font-size: 14px;
+  white-space: nowrap;
+  padding: 0;
+}
+#zenControls button:hover { background: var(--control-bg); }
+#zenControls .svg-icon { width: 18px; height: 18px; }
+#zenControls #zenPlayBtn { background: var(--ink-primary); color: var(--pod-solid); }
+#zenControls #zenPlayIcon { width: 22px; height: 22px; }
+#zenControls #zenScenesBtn { padding-inline: 9px; font-weight: 550; letter-spacing: .06em; }
+#zenScenesBtn .svg-icon { width: 14px; }
+#zenControls #zenExitBtn { padding-inline: 13px; background-color: var(--control-bg); }
+@media (max-width: 460px) {
+  #zenControls { gap: 2px; bottom: max(16px, env(safe-area-inset-bottom)); }
+  #zenExitBtn span { display: none; }
+  #zenControls #zenExitBtn { padding: 0; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  #zenControls { background: var(--pod-solid); }
+}
+
+#scenePickerBtn, .scene-card, #zenControls button, #timerDetailBtn { border: 0; }
+#timerDetailBtn { display: none; }
+@media (max-width: 768px) and (orientation: portrait) {
+  #flowTimerPod #timerDetailBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding-inline: 9px;
+    border-radius: 22px;
+    height: 44px;
+    min-width: 62px;
+    color: var(--ink-primary);
+    background: var(--control-bg);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  #timerDetailBtn .svg-icon { width: 15px; }
+  #timerDetailBtn[aria-expanded=true] .svg-icon { transform: rotate(180deg); }
+  #flowTimerPod:has(#timerDetailBtn[aria-expanded=false]) {
+    display: grid;
+    grid-template: auto / clamp(76px,21vw,88px) minmax(0,1fr) auto;
+    align-items: center;
+    width: min(406px, calc(100vw - 16px));
+    gap: 8px;
+    padding: 4px 14px 4px 8px;
+    border-radius: 28px;
+    top: calc(100% - 132px - var(--safe-bottom));
+    transform: translate3d(-50%,-100%,0);
+  }
+  #flowTimerPod:has(#timerDetailBtn[aria-expanded=false]) :is(.hero-editorial,.hero-focus-foot,
+    .circadian-pod-strip,.timer-presets,.timer-status-caption,#timerBowlBtn) { display: none; }
+  #flowTimerPod:has(#timerDetailBtn[aria-expanded=false]) #flowDialRing {
+    grid-area: 1 / 1;
+    margin: 0;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    min-height: 0;
+  }
+  #flowTimerPod:has(#timerDetailBtn[aria-expanded=false]) .timer-countdown { font-size: clamp(17px,4.8vw,21px); }
+  #flowTimerPod:has(#timerDetailBtn[aria-expanded=false]) .flow-dial-center { inset: 4px; }
+  #flowTimerPod:has(#timerDetailBtn[aria-expanded=false]) .timer-actions { grid-area: 1 / 2; align-self: center; gap: 8px; }
+  #flowTimerPod:has(#timerDetailBtn[aria-expanded=false]) .timer-actions button { border-radius: 22px; }
+  #flowTimerPod #timerDetailBtn[aria-expanded=false] { grid-area: 1 / 3; }
+  #flowTimerPod #timerDetailBtn[aria-expanded=true] {
+    position: absolute;
+    top: 9px;
+    left: 12px;
+    z-index: 2;
+  }
+  #flowTimerPod:has(#timerDetailBtn[aria-expanded=true]) .hero-greeting { display: none; }
+  #flowTimerPod .hero-editorial { justify-content: flex-end; }
+  .hero-halo { display: none; }
+}
+@media (orientation: portrait) and (max-width: 349px), (orientation: portrait) and (max-height: 609px) {
+  #flowTimerPod:has(#timerDetailBtn[aria-expanded=true]) {
+    display: grid;
+    grid-template-columns: 88px minmax(0,1fr);
+    top: calc(100% - 132px - var(--safe-bottom));
+    transform: translate3d(-50%,-100%,0);
+    gap: 4px;
+    padding: 5px 8px 8px;
+    width: calc(100vw - 16px);
+  }
+  #flowTimerPod #timerDetailBtn[aria-expanded=true] { top: 5px; left: 8px; }
+  #flowTimerPod .hero-editorial { grid-area: 1 / 1 / 2 / 3; border: 0; padding: 0; }
+  #flowTimerPod .circadian-pod-strip {
+    grid-area: 2 / 1 / 3 / 3;
+    flex-direction: row;
+    align-items: center;
+    padding: 1px 5px;
+  }
+  #flowTimerPod .circadian-slider { min-width: 44px; flex: 1; }
+  #flowTimerPod .circadian-presets-row { flex: 0 0 182px; gap: 2px; }
+  #flowTimerPod .circadian-chip { padding: 0; }
+  #flowTimerPod .flow-dial-stage { grid-area: 3 / 1 / 5 / 2; width: 88px; height: 88px; }
+  #flowTimerPod .flow-dial-center { inset: 4px; }
+  #flowTimerPod .timer-status-caption, #flowTimerPod .hero-focus-foot { display: none; }
+  #flowTimerPod .timer-countdown { font-size: 20px; }
+  #flowTimerPod .timer-presets { grid-area: 3 / 2; gap: 3px; }
+  #flowTimerPod .preset-chip { padding-inline: 0; font-size: 10px; }
+  #flowTimerPod .timer-actions { grid-area: 4 / 2; gap: 3px; }
+  #flowTimerPod #timerToggleBtn { padding-inline: 2px; font-size: 12px; gap: 3px; }
+  #flowTimerPod #timerToggleBtn .svg-icon { display: none; }
+}

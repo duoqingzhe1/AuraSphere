@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { loadPlaywright, resolveEdgePath } = require('./browser.cjs');
+const { loadPlaywright, resolveEdgePath, capture } = require('./browser.cjs');
 
 const root = path.join(__dirname, '..');
 const target = pathToFileURL(path.join(root, 'dist/index.html')).href;
@@ -40,11 +40,12 @@ async function measure(page, id) {
       w * photo.width, region * h * photo.height);
     let delta = 0;
     for (let i = 0; i < actual.length; i++) delta += Math.abs(actual[i] - reference[i]);
-    return { id: state.worldId, backend: state.backend, photos: state.photosLoaded,
+    return { id: state.worldId, backend: state.backend, photos: state.photosLoaded, still: state.stillFallback,
       meanError: +(delta / (3 * sample.width * sample.height)).toFixed(2) };
   }, { id, data });
   assert.equal(result.id, id);
-  assert.equal(result.photos, 6);
+  assert.equal(result.photos, 8);
+  assert.equal(result.still, false, 'Unexpected fallback in ' + id);
   assert.ok(result.meanError < 16, JSON.stringify(result));
   return result;
 }
@@ -75,10 +76,12 @@ async function check(browser, backend, results) {
       results.push({ width, ...result });
       if (captures && backend === 'webgl2') {
         await page.waitForTimeout(450);
-        await page.screenshot({ path: path.join(captures, width + '-' + id + '.png') });
+        await capture(page, { path: path.join(captures, width + '-' + id + '.png') });
       }
     }
     if (width === 390) {
+      await page.click('#timerDetailBtn[aria-expanded="false"]');
+      await page.waitForTimeout(780);
       const issues = await page.evaluate(() => {
         const timer = document.getElementById('flowTimerPod');
         const failures = [];
@@ -92,10 +95,14 @@ async function check(browser, backend, results) {
       assert.deepEqual(issues, []);
       await page.evaluate(() => window.__AURASPHERE__.setZen(true));
       await page.waitForFunction(() => window.__AURASPHERE__.getState().worldEngine.photoCrop[3] === 1);
-      const result = await measure(page, 'abyssal-glow');
-      results.push({ width, zen: true, ...result });
-      if (captures && backend === 'webgl2') {
-        await page.screenshot({ path: path.join(captures, '390-zen-abyssal-glow.png') });
+      await page.waitForFunction(() => document.body.dataset.still === 'true');
+      await page.waitForTimeout(500);
+      for (const id of ['abyssal-glow','mountain-cat','garden-eaves']) {
+        const result = await measure(page, id);
+        results.push({ width, zen: true, ...result });
+        if (captures && backend === 'webgl2') {
+          await capture(page, { path: path.join(captures, '390-zen-' + id + '.png') });
+        }
       }
     }
   }
@@ -113,14 +120,16 @@ async function check(browser, backend, results) {
       });
     });
     assert.ok(restored, 'WebGL context was not restored');
-    results.push({ restored, ...(await measure(page, 'abyssal-glow')) });
+    for (const id of ['garden-eaves','mountain-cat','abyssal-glow']) {
+      results.push({ restored, ...(await measure(page, id)) });
+    }
   }
   await page.close();
   assert.deepEqual(errors, []);
 }
 
 (async () => {
-  assert.equal(scenes.length, 6);
+  assert.equal(scenes.length, 8);
   if (captures) {
     fs.mkdirSync(captures, { recursive: true });
     assert.equal(fs.readdirSync(captures).length, 0, 'Use an empty scene directory');

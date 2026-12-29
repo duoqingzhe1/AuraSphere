@@ -69,8 +69,8 @@ function auditRepositoryFileHygiene(bundlePath = bundle) {
         embedded.push(data);
         return 'data:image/webp;base64,';
       });
-      assert.equal(embedded.length, 6, 'Expected six embedded photographs');
-      assert.equal(new Set(embedded).size, 6, 'Duplicate photograph');
+      assert.equal(embedded.length, 8, 'Expected eight embedded photographs');
+      assert.equal(new Set(embedded).size, 8, 'Duplicate photograph');
       for (const data of embedded) {
         assert.ok(photos.has(data), 'Unrecognized embedded photograph');
       }
@@ -84,7 +84,7 @@ function auditRepositoryFileHygiene(bundlePath = bundle) {
     assert.ok(!raw.match(BANNED_DOMAIN_RE), name + ' domain gate');
   }
 
-  assert.equal(photos.size, 6, 'Expected six different scene assets');
+  assert.equal(photos.size, 8, 'Expected eight different scene assets');
   const html = fs.readFileSync(bundlePath, 'utf8');
   const policy = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/i)?.[1];
   assert.equal(policy, "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none';");

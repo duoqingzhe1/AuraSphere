@@ -1,5 +1,5 @@
 // Stable v1 field order. Never serialize free text, local URLs, history or output volume.
-const scenes = ['kyoto-rain', 'aurora-fjord', 'abyssal-glow', 'golden-coast', 'alpine-hearth', 'neotokyo-glass'];
+const scenes = ['kyoto-rain', 'aurora-fjord', 'abyssal-glow', 'golden-coast', 'alpine-hearth', 'neotokyo-glass', 'garden-eaves', 'mountain-cat'];
 const moods = ['zen', 'lofi', 'cosmos', 'off'];
 const beats = ['off', 'alpha', 'beta', 'theta', 'delta'];
 const voices = ['crystal-harp', 'felt-piano', 'warm-rhodes'];

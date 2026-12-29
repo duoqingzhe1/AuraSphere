@@ -149,7 +149,7 @@ export function syncSurfaces() {
     const el = document.getElementById(id);
     el.inert = covered || cinema || (id === 'flowTimerPod' && timerHidden) || (id === 'harmoniaPod' && !pad);
   }
-  document.getElementById('zenExitBtn').inert = !cinema;
+  document.getElementById('zenControls').inert = !cinema || document.body.dataset.still === 'true';
   document.querySelectorAll('.spatial-drawer').forEach(sheet => {
     sheet.inert = cinema || sheet.dataset.open !== 'true';
   });

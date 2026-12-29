@@ -29,4 +29,17 @@ function resolveEdgePath() {
   return undefined;
 }
 
-module.exports = { loadPlaywright, resolveEdgePath };
+// A busy compositor can refuse a full 2x PNG even after fonts are ready.
+// Retry that read once with identical viewport, DPR, options and output path.
+async function capture(page, options) {
+  try {
+    return await page.screenshot({ timeout: 30000, ...options });
+  } catch (error) {
+    if (page.isClosed() || !/Page\.captureScreenshot|screenshot: Timeout/.test(error.message)) throw error;
+    console.warn('Retrying 2x capture', path.basename(options.path));
+    await page.waitForTimeout(500);
+    return page.screenshot({ timeout: 30000, ...options });
+  }
+}
+
+module.exports = { loadPlaywright, resolveEdgePath, capture };

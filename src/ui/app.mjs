@@ -1,11 +1,12 @@
 /**
- * AuraSphere · 灵境 2.1.3 — Main Spatial Consumer Application Orchestrator
+ * AuraSphere · 灵境 2.2.0 — Main Spatial Consumer Application Orchestrator
  * Connects the 60fps WebGL2 LivingWorldRenderer, Fluid StardustTrailRenderer,
  * 24h CircadianSkyController, Harmonia 8-String Spatial Instrument, Exponential SleepRitualController,
  * Procedural SpatialAudioEngine, Rotary Flow Timer, Ritual Drawers, and window.__AURASPHERE__.
  */
 
 import { bindGlass, bindSheets, moveLens, syncSurfaces } from './surfaces.mjs';
+import { bindSceneView } from './scene-view.mjs';
 import { bindRecipes } from './recipe-dialog.mjs';
 import {
   COMPOSER_MOOD_IDS,
@@ -34,9 +35,11 @@ import {
 import { SpotlightZenController } from './spotlight-zen.mjs';
 
 const THEME_STORAGE_KEY = 'aurasphere.theme.v1';
-const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.1.3';
+const APP_VERSION = typeof __AURASPHERE_VERSION__ !== 'undefined' ? __AURASPHERE_VERSION__ : '2.2.0';
 
 const WORLD_BAR_SUBTITLES = Object.freeze({
+  'garden-eaves': '雨落青瓦 · 隔水一窗灯',
+  'mountain-cat': '雾过山林 · 窗前有猫',
   'kyoto-rain': '金阁听雨 · 池上金影与五声泛音',
   'aurora-fjord': '午夜峡湾 · 极光绸缎与星穹镜水',
   'abyssal-glow': '蓝洞微光 · 岩隙天光与银鱼群',
@@ -85,7 +88,7 @@ async function initAuraSphereApp() {
   const worldCanvas = document.getElementById('worldCanvas');
   const stardustCanvas = document.getElementById('stardustCanvas');
   let activeTheme = readInitialTheme();
-  let activeWorldId = 'kyoto-rain';
+  let activeWorldId = 'garden-eaves';
   let isMasterMuted = false;
   let savedVolumeBeforeMute = 0.78;
 
@@ -159,6 +162,7 @@ async function initAuraSphereApp() {
   worldRenderer = new LivingWorldRenderer(worldCanvas, {
     photos,
     initialScene: activeWorldId,
+    folded: true,
     circadianProfile: circadianSky.getProfile(),
     crossfadeDurationSec: 1.8,
   });
@@ -172,7 +176,7 @@ async function initAuraSphereApp() {
     initialSceneId: activeWorldId,
     harmoniaVoice: 'crystal-harp',
     onNote: (noteEvt) => {
-      if (noteEvt && !noteEvt.isRest && worldRenderer) {
+      if (noteEvt && !noteEvt.isRest && worldRenderer && !worldRenderer.immersive) {
         const rx = 0.25 + ((noteEvt.stepIndex * 0.37) % 0.5);
         const ry = 0.32 + ((noteEvt.stepIndex * 0.23) % 0.38);
         worldRenderer.addRipple(rx, ry, 0.34);
@@ -207,6 +211,11 @@ async function initAuraSphereApp() {
     const playLabel = document.getElementById('masterPlayLabel');
     const playing = audioEngine.isPlaying;
 
+    const zenPlay = document.getElementById('zenPlayBtn');
+    zenPlay.setAttribute('aria-pressed', String(playing));
+    zenPlay.title = playing ? '暂停声景' : '开启声景';
+    zenPlay.setAttribute('aria-label', zenPlay.title);
+    document.getElementById('zenPlayIcon').innerHTML = playing ? PAUSE_BARS_SVG : PLAY_POLYGON_SVG;
     if (playBtn) playBtn.setAttribute('aria-pressed', String(playing));
     if (playIcon) playIcon.innerHTML = playing ? PAUSE_BARS_SVG : PLAY_POLYGON_SVG;
     if (playLabel) playLabel.textContent = playing ? '声景聆听中' : '开启声景';
@@ -481,6 +490,8 @@ async function initAuraSphereApp() {
   const setWorld = (worldId, options = {}) => {
     const scene = getWorldScene(worldId);
     activeWorldId = scene.id;
+    document.body.dataset.world = scene.id;
+    document.getElementById('zenTitle').textContent = scene.shortTitle;
 
     worldRenderer.setWorld(scene.id, { immediate: Boolean(options.immediate) });
     if (options.immediate) {
@@ -781,10 +792,17 @@ async function initAuraSphereApp() {
     showToast,
   });
 
+  bindSceneView({
+    photos, worldCanvas, setWorld, getWorld: () => activeWorldId,
+    onFold: folded => { worldRenderer.folded = folded; },
+    toggleAudio: () => toggleAudioPlayback(),
+  });
+
   // 12. Living Background Canvas Interactive Ripples, Parallax & Fluid Stardust Trail
   if (worldCanvas) {
     let lastDragRippleMs = 0;
     worldCanvas.addEventListener('pointermove', (e) => {
+      if (spotlightZen.isZen) return;
       const nx = e.clientX / Math.max(1, window.innerWidth);
       const ny = e.clientY / Math.max(1, window.innerHeight);
       worldRenderer.setPointer(nx, ny);
@@ -796,6 +814,7 @@ async function initAuraSphereApp() {
     });
 
     worldCanvas.addEventListener('pointerdown', (e) => {
+      if (spotlightZen.isZen) return;
       const nx = e.clientX / Math.max(1, window.innerWidth);
       const ny = e.clientY / Math.max(1, window.innerHeight);
       worldRenderer.addRipple(nx, ny, 1.0);

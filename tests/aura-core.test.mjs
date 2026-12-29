@@ -362,7 +362,7 @@ test('BINAURAL_MODES matches exact carrier pairs and beat frequency offsets', ()
   }
 });
 
-test('SCENE_RECIPES and 1.6s exponential crossfade interpolate cleanly across all 6 worlds', () => {
+test('SCENE_RECIPES and 1.6s exponential crossfade interpolate cleanly across all 8 worlds', () => {
   assert.equal(SCENE_CROSSFADE_SEC, 1.6);
   const expectedWorlds = [
     'kyoto-rain',
@@ -371,6 +371,8 @@ test('SCENE_RECIPES and 1.6s exponential crossfade interpolate cleanly across al
     'golden-coast',
     'alpine-hearth',
     'neotokyo-glass',
+    'garden-eaves',
+    'mountain-cat',
   ];
   assert.deepEqual(Object.keys(SCENE_RECIPES), expectedWorlds);
 

@@ -8,6 +8,7 @@ import { WORLD_SCENES, LivingWorldRenderer } from '../src/worlds/webgl-scenes.mj
 const subjects = [
   [0.828, 0.34], [0.223, 0.32], [0.18, 0.48],
   [0.223, 0.495], [0.146, 0.52], [0.855, 0.31],
+  [0.615, 0.48], [0.598, 0.545],
 ];
 
 test('The underwater source is the selected 03A blue grotto', () => {
@@ -53,7 +54,7 @@ test('Canvas2D reuses the decoded images across switches, zoom, and resize', () 
   const photos = Object.fromEntries(WORLD_SCENES.map(({id}) =>
     [id, { id, naturalWidth: 1672, naturalHeight: 941 }]));
   const renderer = new LivingWorldRenderer(canvas, { photos, forceCanvas2D: true, reducedMotion: true });
-  assert.equal(renderer.getState().photosLoaded, 6);
+  assert.equal(renderer.getState().photosLoaded, 8);
   assert.ok(renderer.photoCenterY() < 0.4);
   renderer.renderFrame();
   renderer.setWorld('abyssal-glow');

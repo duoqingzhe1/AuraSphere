@@ -74,7 +74,8 @@ const addCssIfExists = (candidatePath) => {
 addCssIfExists(path.resolve(rootDir, 'src/styles/tokens.css'));
 addCssIfExists(path.resolve(rootDir, 'src/styles/aura.css'));
 
-const linkTagRe = /<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi;
+// Include tag indentation so removing an inlined stylesheet leaves no trailing spaces.
+const linkTagRe = /[ \t]*<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi;
 const hrefRe = /\bhref=["']([^"']+)["']/i;
 const matchedLinks = [];
 let linkMatch;

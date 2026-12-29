@@ -1,8 +1,9 @@
 /**
- * AuraSphere · 灵境 2.1.3 — Photographic scenes with live light and weather
+ * AuraSphere · 灵境 2.2.0 — Photographic scenes with live light and weather
  * WebGL2 GLSL ES 3.00 + embedded scenes + Circadian Sky + Harmonia World Blooms + Canvas2D Fallback
  */
 
+import { GARDEN_GLSL, MOUNTAIN_GLSL, WINDOW_GLIDE } from './quiet-weather.mjs';
 import { createPondPass } from './pond-gl.mjs';
 import { paintRain } from './rain-2d.mjs';
 import { photoFrame, portraitFrame } from './framing.mjs';
@@ -10,6 +11,7 @@ import { photoFrame, portraitFrame } from './framing.mjs';
 export const WORLD_SCENES = Object.freeze([
   Object.freeze({
     id: 'kyoto-rain',
+    pond: true,
     index: 0,
     shortTitle: '京都夜雨',
     title: '京都夜雨 · 金阁听雨',
@@ -133,7 +135,31 @@ export const WORLD_SCENES = Object.freeze([
       glow: '#f5b895',
       water: '#0e1624'
     })
-  })
+  }),
+  Object.freeze({
+    id: 'garden-eaves', index: 6, pond: true,
+    shortTitle: '江南檐雨', title: '江南檐雨 · 水榭听雨',
+    enTitle: 'Jiangnan · Beneath the Eaves',
+    subtitle: '檐雨落入池心，隔水有两扇亮着灯的窗',
+    moodTag: '廊下听雨', locationLabel: '江南 · WATER GARDEN',
+    defaultMusicMood: 'off',
+    palette: Object.freeze({
+      bgDark:'#0b1614', bgLight:'#31443b', horizonDark:'#21362f', horizonLight:'#657467',
+      accent:'#d8b378', secondary:'#869a86', glow:'#f3d39a', water:'#293732',
+    }),
+  }),
+  Object.freeze({
+    id: 'mountain-cat', index: 7,
+    shortTitle: '山居有猫', title: '山居有猫 · 雾过青山',
+    enTitle: 'Mist on the Ridge · A Cat at the Window',
+    subtitle: '山雾漫过树梢，猫在窗前陪你听雨',
+    moodTag: '倚窗读书', locationLabel: '山居 · FOREST WINDOW',
+    defaultMusicMood: 'off',
+    palette: Object.freeze({
+      bgDark:'#16191a', bgLight:'#657569', horizonDark:'#303f3d', horizonLight:'#9baaa5',
+      accent:'#d4ad71', secondary:'#839890', glow:'#ffdc99', water:'#414e4d',
+    }),
+  }),
 ]);
 
 export const WORLD_SCENE_IDS = Object.freeze(WORLD_SCENES.map((s) => s.id));
@@ -454,7 +480,7 @@ float touchLight(vec2 uv, float aspect, float horizon) {
 
 const SCENE_0_KYOTO_GLSL = `
 // 0: Kyoto Night Rain · Moss Garden Fireflies & Reflecting Pond
-#define KYOTO_POND
+#define LOCAL_TOUCH
 uniform highp sampler2D u_pond;
 vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   vec3 acc = vec3(0.0);
@@ -595,14 +621,29 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
 }
 
 vec3 renderScene(vec2 p, vec3 base, float t) {
-  // Modulate the green and violet curtain, leaving mountain silhouettes fixed.
-  float sky = 1.0 - smoothstep(0.24, 0.52, p.y);
-  float aurora = smoothstep(0.02, 0.27, base.g - base.r) * sky;
-  float phase = t * 0.48 + 11.0*p.x + 3.2*p.y;
-  float rays = sin(phase + 1.6*sin(p.x*7.0 - t*0.36)) + 0.45*sin(phase*2.3);
-  float water = smoothstep(0.59, 0.62, p.y) * (1.0 - smoothstep(0.76, 0.88, p.y));
-  return base * (1.0 + 0.65 * water * glints(p, t)) +
-         vec3(0.013, 0.083, 0.054) * aurora * (rays + u_mid * 0.5);
+  // Light passes along the folds of the curtain. Only the green part of
+  // the exposed sky and the open water see it, never the mountain ridge.
+  float sky = 1.0-smoothstep(0.25,0.54,p.y);
+  float aurora = smoothstep(0.027,0.23,base.g-base.r) * sky;
+  float arc = p.x-0.19*p.y + 0.028*sin(6.4*p.x+3.2*p.y-t*0.21);
+  float glow = sin(arc*10.0+t*0.37) + 0.42*sin(arc*24.71-t*0.63);
+  if (aurora>0.0) {
+    float fold = noise2(vec2(27.0*arc-t*0.36,p.y*2.4+t*0.12))-0.5;
+    float rays = noise2(vec2(arc*156.0+fold*2.2+t*0.53,p.y*4.3-t*0.27))-0.5;
+    float light = 0.73*glow+1.19*fold+1.54*rays+0.38*u_mid;
+    base += vec3(0.022,0.099,0.073)*aurora*light;
+    base += vec3(0.038,0.015,0.072)*aurora*max(0.0,fold-rays);
+  }
+  float sea = smoothstep(0.591,0.613,p.y)*(1.0-smoothstep(0.75,0.877,p.y));
+  sea *= smoothstep(0.085,0.22,base.b);
+  if (sea>0.0) {
+    float wave = noise2(p*vec2(23.0,208.0)+vec2(0.5*t,-1.08*t))-0.5;
+    float shine = glints(p,t)+wave*0.085;
+    float tower = exp(-abs(p.x-0.943)*122.0);
+    base += (base*shine + vec3(0.009,0.026,0.016)*glow*(0.4+wave)
+          + vec3(1.0,0.79,0.47)*tower*shine*1.47)*sea;
+  }
+  return base;
 }
 
 float waterHorizon() { return waterline(0.595); }
@@ -640,13 +681,30 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
 }
 
 vec3 renderScene(vec2 p, vec3 base, float t) {
-  // Light scattered by suspended particles, strongest in the left-hand shaft.
-  float ray = p.x - p.y*0.53;
-  float shaft = exp(-abs(ray - 0.028) * 10.0) * smoothstep(0.08, 0.26, base.b);
-  float caustic = sin(ray*69.0 + 1.8*sin(ray*16.0 + t*0.48) + t*0.32);
-  float specks = flakes(p, 22.0, vec2(0.07,-0.145), t);
-  return base * (1.0 + shaft * (0.12 * caustic + 0.06*u_mid)) +
-         vec3(0.21,0.82,1.0) * specks * (0.36 + 0.32*shaft);
+  // The light source is the small opening above the cave. The school stays
+  // in its original 03A composition. Glints travel across the silver scales.
+  float blue = smoothstep(0.025,0.24,base.b-base.r);
+  float ray = (p.x-0.032)/(p.y+0.135);
+  float beam = exp(-abs(ray-0.39)*3.9)*blue*(1.0-smoothstep(0.57,0.99,p.x));
+  if (beam>0.005) {
+    float focus = noise2(vec2(ray*13.0+t*0.33,t*0.32))-0.5;
+    float fingers = noise2(vec2(ray*47.0+1.72*focus-t*0.66,t*0.70))-0.5;
+    base *= 1.0 + beam*(0.35*focus+0.19*fingers+0.055*u_mid);
+  }
+  float silver = smoothstep(0.39,0.80,base.g)*smoothstep(0.15,0.27,p.y)
+               *(1.0-smoothstep(0.24,0.36,p.x))*(1.0-smoothstep(0.56,0.70,p.y));
+  float school = smoothstep(0.38,0.94,sin(28.0*p.x-13.4*p.y+t*1.6));
+  base += vec3(0.14,0.18,0.21)*silver*school;
+  float sand = smoothstep(0.65,0.94,p.y)*smoothstep(0.14,0.46,base.g)*blue;
+  if (sand>0.0) {
+    vec2 a = p*vec2(37.0,74.0);
+    float scour = noise2(a*0.48+vec2(t*0.57,-t*0.31));
+    float band = abs(noise2(a+2.6*scour+vec2(-t*0.69,t*0.52))-0.5);
+    base += vec3(0.047,0.109,0.134)*sand*(exp(-band*14.0)-0.22);
+  }
+  float fine = flakes(p,33.0,vec2(0.091,-0.112),t);
+  float nearDust = flakes(p,16.0,vec2(0.079,-0.18),t+1.7);
+  return base + vec3(0.37,0.83,1.0)*(0.71*fine+0.38*nearDust)*(0.13*blue+0.68*beam);
 }
 
 float waterHorizon() { return 0.0; }
@@ -686,11 +744,25 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
 }
 
 vec3 renderScene(vec2 p, vec3 base, float t) {
-  // The crest and reflected sunlight sparkle, while the sun keeps its position.
-  float water = smoothstep(0.527, 0.56, p.y) * (1.0 - smoothstep(0.79,1.0,p.x + (p.y-0.7)*0.85));
-  float sunTrail = exp(-abs(p.x-0.221) * 10.0);
-  float crest = smoothstep(0.51,0.83,base.r);
-  return base + vec3(1.0,0.87,0.6) * glints(p,t) * water * (sunTrail + 0.55*crest);
+  // Two directional wave trains converge. Their slopes catch grazing
+  // light on the sun path and on the lip of the breaking wave.
+  float rim = 1.066-0.174*p.x-0.263*p.x*p.x;
+  float water = smoothstep(0.522,0.539,p.y)*(1.0-smoothstep(rim-0.05,rim+0.034,p.y));
+  if (water<=0.0) return base;
+  float depth = 1.0/(0.75+p.y);
+  vec2 q = vec2(p.x*depth*74.0,log(max(p.y-0.45,0.01))*37.0);
+  float swell = noise2(q*vec2(0.24,0.58)+vec2(t*0.27,-t*0.77))-0.5;
+  float chop = noise2(q*vec2(0.8,3.4)+vec2(-t*1.17,swell*2.4-t*2.04))-0.5;
+  float cap = noise2(q*vec2(2.7,6.7)+vec2(-t*1.66,swell*2.1-t*3.17))-0.5;
+  float slope = 0.49*swell+0.90*chop+0.56*cap;
+  float sun = exp(-abs(p.x-0.222-swell*0.035)*24.0);
+  float facet = smoothstep(0.23,0.66,slope);
+  float roll = smoothstep(0.43,0.78,base.r)*(1.0-smoothstep(0.38,0.60,p.x))
+             * exp(-pow(abs(p.y+0.042*p.x-0.655)*16.0,2.0));
+  float foam = smoothstep(0.43,0.76,base.b)*(1.0-smoothstep(0.025,0.16,abs(p.y-rim)));
+  vec3 gold = vec3(1.0,0.82,0.46);
+  vec3 scatter = gold*(sun*(0.24*slope+0.43*facet)+roll*(0.25*slope+0.13*facet));
+  return base + water*(scatter + base*(0.13*slope+0.24*foam*chop));
 }
 
 float waterHorizon() { return waterline(0.527); }
@@ -728,21 +800,46 @@ vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
 }
 
 vec3 renderScene(vec2 p, vec3 base, float t) {
-  // Warm indirect firelight and two snowfall depths beyond the pane.
+  // Unsteady convection above the log. The ember bed, masonry and window
+  // frame are fixed. Illumination falls away towards the cold window.
   float warm = smoothstep(0.06,0.38,base.r-base.b);
-  float flicker = 0.5*sin(t*6.7) + 0.27*sin(t*9.4) + 0.23*sin(t*15.65);
+  float flicker = noise2(vec2(t*3.1,0.32*t)) + 0.47*noise2(vec2(9.1*t,53.1))-0.735;
+  float warmth = 0.39+0.61*(1.0-smoothstep(0.22,0.81,p.x));
+  base *= 1.0+warm*warmth*(0.21*flicker+0.036*u_bass);
+  vec2 q = p*vec2(1672.0,941.0);
+  float height = 553.0-0.206*q.x-q.y;
+  if (q.x>105.0 && q.x<338.0 && height>1.0 && height<213.0) {
+    float fire = smoothstep(105.0,148.0,q.x)*(1.0-smoothstep(299.0,338.0,q.x));
+    fire *= smoothstep(1.0,11.0,height)*(1.0-smoothstep(173.0,213.0,height));
+    float flow = noise2(vec2(q.x*0.038,q.y*0.018+2.71*t))-0.5;
+    float tongues = noise2(vec2(q.x*0.088+1.57*flow,q.y*0.031+t*4.07))-0.5;
+    float convect = 0.61*flow+0.45*tongues+0.14*flicker;
+    float plume = 1.0-abs(q.x-217.0+0.12*height+flow*53.0)/(97.0-0.24*height);
+    float flame = smoothstep(0.09,0.57,plume+convect-height*0.0041);
+    float edge = smoothstep(0.0,0.35,0.2+convect);
+    float core = smoothstep(0.27,0.87,base.g);
+    vec3 radiance = mix(vec3(1.0,0.35,0.043), vec3(1.0,0.87,0.51),edge*flame);
+    vec3 gas = base*(1.0+(0.22+0.56*core)*convect);
+    gas += max(radiance-gas,vec3(0.0))*flame*(0.3+0.47*edge);
+    base = mix(base,gas,fire);
+  }
   float pane = smoothstep(0.359,0.365,p.x) * (1.0-smoothstep(0.951,0.963,p.x))
              * smoothstep(0.137-p.x*0.169,0.152-p.x*0.169,p.y)
              * (1.0-smoothstep(0.565,0.637,p.y)) * smoothstep(0.01,0.09,base.b-base.r);
-  float snow = 0.58*flakes(p,18.0,vec2(-0.20,0.68),t)
-             + 0.28*flakes(p,32.0,vec2(-0.11,0.8),t);
-  return base * (1.0 + warm * (0.10*flicker + 0.055*u_bass)) + vec3(0.8,0.9,1.0)*snow*pane;
+  if (pane>0.0) {
+    float wind = 0.009*sin(t*0.85+p.y*8.8) + 0.003*sin(t*1.47-p.y*19.1);
+    float snow = 0.46*flakes(p+vec2(wind,0.0),16.0,vec2(-0.21,0.81),t)
+               + 0.34*flakes(p+vec2(wind*0.41,0.0),33.0,vec2(-0.17,0.92),t);
+    base += vec3(0.84,0.91,1.0)*snow*pane;
+  }
+  return base;
 }
 
 float waterHorizon() { return 0.0; }
 `;
 
 const SCENE_5_NEOTOKYO_GLSL = `
+${WINDOW_GLIDE}
 // 5: Rainy Window Glass · Refractive Droplets & Dual-Ring Cinema Bokeh Aperture Bloom
 vec3 evalWorldHarmoniaBloom(vec2 uv, float aspect, float t) {
   vec3 acc = vec3(0.0);
@@ -789,13 +886,12 @@ vec3 rainOnPane(vec2 p, vec3 base, float t, float columns, float scale) {
   float clock = t*(0.061 + 0.082*seed.x) + seed.y*10.0;
   float phase = fract(clock);
   float k = seed.y*31.0 + floor(clock)*2.34;
-  float stepPhase = phase * 5.0;
-  float glide = floor(stepPhase) + mix(fract(stepPhase),smoothstep(0.28,0.92,fract(stepPhase)),0.86);
-  float y = -0.10 + 1.30 * glide / 5.0;
+  float glide = glassTravel(phase,seed,floor(clock));
+  float y = -0.18 + 1.52*glide;
   float x = (lane + 0.33 + 0.34*fract(k*0.74))/columns;
   float fall = y-p.y;
   if (fall < -0.16 || fall > 0.30 || seed.x < 0.11) return base;
-  float radius = scale * (0.0072+0.0058*seed.y);
+  float radius = scale * (0.0049+0.0063*seed.y*seed.y);
   float winding = runnel(p.y,k);
   float dx = (p.x-x-winding)*1.777;
   float age = smoothstep(0.0,0.24,fall);
@@ -804,8 +900,9 @@ vec3 rainOnPane(vec2 p, vec3 base, float t, float columns, float scale) {
   if (trail > 0.0) {
     vec3 wet = texture(u_photo,p+vec2(dx*1.85,0.003)).rgb;
     float border = smoothstep(0.2,0.6,abs(dx)/radius);
-    base = mix(base,wet * 0.67 + vec3(0.065,0.098,0.13) + 0.38*border,trail);
-    base += vec3(0.095,0.13,0.17)*trail*(1.0-border);
+    float film = noise2(vec2(lane*4.27,p.y*112.0));
+    base = mix(base,wet*0.71+vec3(0.042,0.067,0.078)+0.26*border,trail*(0.38+0.56*film));
+    base += vec3(0.055,0.086,0.129)*trail*film*(1.0-border);
   }
   vec2 d = vec2((p.x-x-runnel(y,k))*1.777,-fall) / radius;
   d.y *= 0.69;
@@ -821,13 +918,13 @@ vec3 rainOnPane(vec2 p, vec3 base, float t, float columns, float scale) {
   float z = sqrt(max(0.0,1.0-r2));
   vec2 shift = vec2(0.018,0.037) * d * (0.9+z) * scale;
   vec3 lens = texture(u_photo,p-shift+vec2(0.0,0.012)).rgb;
-  float gleam = 1.0-smoothstep(0.03,0.25,length(d-vec2(-0.31,-0.42)));
+  float gleam = 1.0-smoothstep(0.04,0.28,length(d-vec2(-0.31,-0.42)));
   float rim = smoothstep(0.42,0.96,r2);
   vec3 light = mix(vec3(0.67,0.83,1.0),vec3(1.0,0.72,0.45),smoothstep(0.34,0.79,lens.r));
   lens *= 0.78 - 0.54*rim;
   float underside = smoothstep(0.1,0.91,d.y) * smoothstep(0.09,0.55,r2);
-  lens += light * (1.05*gleam + 0.66*underside + 0.085*z);
-  return mix(base,lens,1.0-smoothstep(0.81,1.1,r2));
+  lens += light * (0.83*gleam + 0.5*underside + 0.058*z);
+  return mix(base,lens,0.89*(1.0-smoothstep(0.64,1.12,r2)));
 }
 
 vec3 renderScene(vec2 p, vec3 base, float t) {
@@ -861,7 +958,7 @@ void main() {
     float feather = min(0.09, (u_frame.w-1.0)*0.35);
     col = mix(vec3(0.024,0.043,0.078), col, smoothstep(0.0,feather,edge));
   }
-#ifndef KYOTO_POND
+#ifndef LOCAL_TOUCH
   col += vec3(0.72,0.90,1.0) * touchLight(uv,aspect,waterHorizon());
 #endif
   col += evalWorldHarmoniaBloom(uv, aspect, u_time) * 0.68;
@@ -881,12 +978,23 @@ const SCENE_BODIES_GLSL = Object.freeze([
   SCENE_2_ABYSSAL_GLSL,
   SCENE_3_GOLDEN_GLSL,
   SCENE_4_ALPINE_GLSL,
-  SCENE_5_NEOTOKYO_GLSL
+  SCENE_5_NEOTOKYO_GLSL,
+  GARDEN_GLSL,
+  MOUNTAIN_GLSL,
 ]);
 
 export const SCENE_FRAGMENT_SHADERS = Object.freeze(
   SCENE_BODIES_GLSL.map((body) => `${COMMON_FRAGMENT_HEADER_GLSL}${body}${COMMON_FRAGMENT_MAIN_GLSL}`)
 );
+
+// A driver can accept WebGL2 yet reject a particular effects program.
+// A canvas with a GL context cannot then be reopened with a 2D context.
+// Keep its still image, crop, time of day, fades and sleep dimmer working.
+const STILL_FRAGMENT = COMMON_FRAGMENT_HEADER_GLSL + `
+#define LOCAL_TOUCH
+vec3 evalWorldHarmoniaBloom(vec2 uv,float aspect,float t) { return vec3(0.0); }
+vec3 renderScene(vec2 p,vec3 base,float t) { return base; }
+` + COMMON_FRAGMENT_MAIN_GLSL;
 
 export function buildSceneFragmentShader(sceneIndex) {
   const idx = Math.max(0, Math.min(SCENE_FRAGMENT_SHADERS.length - 1, sceneIndex | 0));
@@ -910,7 +1018,7 @@ function renderHarmoniaBlooms2D(ctx, width, height, scene, blooms, t) {
     if (amp <= 0.01) continue;
 
     ctx.save();
-    if (scene.id === 'kyoto-rain') {
+    if (scene.pond) {
       // Pond reflections respond in the same pass as the rain.
       const pondY = Math.max(height * 0.58, height * (1 - Math.min((1 - bm.y) * 0.72, 0.418)));
       for (let f = 0; f < 5; f += 1) {
@@ -997,6 +1105,13 @@ function renderHarmoniaBlooms2D(ctx, width, height, scene, blooms, t) {
         ctx.arc(ex, ey, 3.4, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (scene.id === 'mountain-cat') {
+      // Reflected light, without concentric interface rings.
+      ctx.globalAlpha = amp*0.17;
+      ctx.fillStyle = pal.glow;
+      ctx.beginPath();
+      ctx.arc(bx,by,scale*(0.011+progress*0.013),0,Math.PI*2);
+      ctx.fill();
     } else {
       // neotokyo-glass: Dual-ring Cinema Bokeh Aperture Bloom
       const outerR = (0.045 + progress * 0.065) * scale;
@@ -1075,7 +1190,7 @@ export function renderProceduralWorld2D(ctx, width, height, scene, state = {}) {
     } else {
       ctx.drawImage(photo, x * iw, y * ih, w * iw, h * ih, 0, 0, width, height);
     }
-    if (!state.reducedMotion && (scene.id === 'kyoto-rain' || scene.id === 'neotokyo-glass')) {
+    if (!state.reducedMotion && (scene.pond || scene.id === 'neotokyo-glass' || scene.id === 'mountain-cat')) {
       paintRain(ctx, scene.id, t, width, height, frame, photo, ripples, blooms);
     }
     const shade = daylight * 0.05 - (state.nightFactor || 0) * 0.075;
@@ -1154,7 +1269,7 @@ export function renderProceduralWorld2D(ctx, width, height, scene, state = {}) {
   }
 
   // Kyoto projects these events into the reflection pass above.
-  for (const rp of scene.id === 'kyoto-rain' ? [] : ripples) {
+  for (const rp of scene.pond || scene.id === 'mountain-cat' ? [] : ripples) {
     const rx = rp.x * width;
     const ry = rp.y * height;
     const rr = (0.02 + rp.progress * 0.28) * Math.max(width, height);
@@ -1253,6 +1368,7 @@ export class LivingWorldRenderer {
     this._frames = new Map();
     this._portrait = [];
     this.immersive = false;
+    this.folded = Boolean(options.folded);
     this._zoom = 0;
 
     if (options.circadianProfile && typeof options.circadianProfile === 'object') {
@@ -1346,21 +1462,30 @@ export class LivingWorldRenderer {
 
     const vs = this._vs || compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER_GLSL);
     this._vs = vs;
-    const fs = compileShader(gl, gl.FRAGMENT_SHADER, buildSceneFragmentShader(idx));
-    const prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    gl.deleteShader(fs);
-
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      const info = [gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs), gl.getProgramInfoLog(prog)].filter(Boolean).join('\n') || 'Program link failed';
+    const link = source => {
+      const fs = compileShader(gl, gl.FRAGMENT_SHADER, source);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      gl.deleteShader(fs);
+      if (gl.getProgramParameter(prog, gl.LINK_STATUS)) return prog;
+      const info = [gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs), gl.getProgramInfoLog(prog)].filter(Boolean).join('\n');
       gl.deleteProgram(prog);
-      throw new Error(info);
+      throw new Error(info || 'Program link failed');
+    };
+    let prog, still = false;
+    try {
+      prog = link(buildSceneFragmentShader(idx));
+    } catch (err) {
+      console.warn('Using still scene', WORLD_SCENES[idx].id, err.message);
+      prog = link(STILL_FRAGMENT);
+      still = true;
     }
 
     const entry = {
       scene: WORLD_SCENES[idx],
+      still,
       texture: null,
       program: prog,
       uniforms: {
@@ -1402,13 +1527,14 @@ export class LivingWorldRenderer {
     const targetH = Math.max(1, Math.round(cssH * dpr));
 
     this._portrait.length = 0;
-    this._zoom = this.immersive ? 1 : 0;
+    this._zoom = this.immersive ? 2 : Number(this.folded);
     for (const [id, image] of Object.entries(this.photos)) {
       const full = photoFrame(id, targetW, targetH, image.naturalWidth, image.naturalHeight);
       const compact = portraitFrame(id, cssW, cssH, image.naturalWidth, image.naturalHeight);
-      const frame = new Float32Array(this.immersive || !compact ? full : compact);
+      const open = compact && portraitFrame(id, cssW, cssH, image.naturalWidth, image.naturalHeight, true);
+      const frame = new Float32Array(this.immersive || !compact ? full : this.folded ? open : compact);
       this._frames.set(id, frame);
-      if (compact) this._portrait.push({ frame, full, compact });
+      if (compact) this._portrait.push({ frame, full, open, compact });
     }
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
@@ -1442,7 +1568,17 @@ export class LivingWorldRenderer {
       return nextScene;
     }
 
-    // If switched mid-transition, start cleanly from whichever scene dominates
+    // A quick return should retrace the dissolve without a jump in
+    // exposure. smoothstep(1-x) == 1-smoothstep(x) in both passes.
+    if (nextScene === this.sceneTo) return nextScene;
+    if (nextScene === this.sceneFrom && this.transitionProgress < 1) {
+      this.sceneFrom = this.sceneTo;
+      this.sceneTo = nextScene;
+      this.transitionProgress = 1-this.transitionProgress;
+      this.transitionElapsedSec = this.transitionProgress*this.crossfadeDurationSec;
+      return nextScene;
+    }
+    // A third selection starts from the currently dominant shot.
     this.sceneFrom = this.transitionProgress >= 0.5 ? this.sceneTo : this.sceneFrom;
     this.sceneTo = nextScene;
     this.transitionElapsedSec = 0;
@@ -1565,12 +1701,16 @@ export class LivingWorldRenderer {
     const dt = Math.max(0, Math.min(0.1, Number.isFinite(dtSec) ? dtSec : 1 / 60));
     this.clockSec += dt;
 
-    const zoomTarget = this.immersive ? 1 : 0;
+    const zoomTarget = this.immersive ? 2 : Number(this.folded);
     if (this._portrait.length && this._zoom !== zoomTarget) {
       const delta = zoomTarget - this._zoom;
       this._zoom += this.reducedMotion || Math.abs(delta) < 0.002 ? delta : delta * (1 - Math.exp(-dt * 10));
-      for (const { frame, full, compact } of this._portrait) {
-        for (let i = 0; i < 4; i++) frame[i] = compact[i] + this._zoom * (full[i] - compact[i]);
+      const wide = this._zoom >= 1;
+      const mix = wide ? this._zoom - 1 : this._zoom;
+      for (const { frame, full, open, compact } of this._portrait) {
+        const from = wide ? open : compact;
+        const to = wide ? full : open;
+        for (let i = 0; i < 4; i++) frame[i] = from[i] + mix * (to[i] - from[i]);
       }
     }
 
@@ -1657,7 +1797,7 @@ export class LivingWorldRenderer {
     const image = this.photos[entry.scene.id];
     if (image) {
       gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      if (entry.scene.id === 'kyoto-rain' && gl.generateMipmap) {
+      if (entry.scene.pond && gl.generateMipmap) {
         gl.generateMipmap(target);
         gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       }
@@ -1670,6 +1810,19 @@ export class LivingWorldRenderer {
 
   _drawScenePassGL(gl, entry, w, h, alpha) {
     const u = entry.uniforms;
+    const frame = this._frames.get(entry.scene.id) || [0,0,1,1];
+    // Two ponds have different shorelines. Reuse the same off-screen field
+    // sequentially even when one rainy scene dissolves into the other.
+    if (this._pond && entry.scene.pond && !entry.still) {
+      this._pond.render(this.shaderTimeSec, frame, this.ripples.getActive(this.clockSec),
+        this.blooms.getActive(this.clockSec), entry.scene.id === 'garden-eaves');
+      gl.viewport(0,0,w,h);
+      gl.bindVertexArray(this._vao);
+      if (alpha < 1) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      }
+    }
     gl.useProgram(entry.program);
     gl.uniform2f(u.u_resolution, w, h);
     gl.uniform1f(u.u_time, this.shaderTimeSec);
@@ -1681,8 +1834,8 @@ export class LivingWorldRenderer {
     if (typeof gl.createTexture === 'function') this._bindPhoto(gl, entry);
     gl.uniform1i(u.u_photo, 0);
     if (u.u_pond) gl.uniform1i(u.u_pond, this._pond ? 1 : 0);
-    gl.uniform4fv(u.u_frame, this._frames.get(entry.scene.id) || [0, 0, 1, 1]);
-    const staticPhoto = this.reducedMotion || (entry.scene.index === 0 && !this._pond);
+    gl.uniform4fv(u.u_frame, frame);
+    const staticPhoto = this.reducedMotion || (entry.scene.pond && !this._pond);
     gl.uniform1f(u.u_motion, staticPhoto ? 0 : 1);
     gl.uniform1i(u.u_rippleEnd, this.ripples.uniformEnd);
     gl.uniform1i(u.u_bloomEnd, this.blooms.uniformEnd);
@@ -1708,8 +1861,7 @@ export class LivingWorldRenderer {
     const w = this.canvas.width || 1440;
     const h = this.canvas.height || 900;
 
-    const showingPond = this.sceneTo.index === 0 ||
-      (this.sceneFrom.index === 0 && this.transitionProgress < 0.999);
+    const showingPond = this.sceneTo.pond || (this.sceneFrom.pond && this.transitionProgress < 0.999);
     if (showingPond && !this.reducedMotion && gl.drawArraysInstanced && !this._pondFailed) {
       if (!this._pond) {
         try {
@@ -1719,8 +1871,6 @@ export class LivingWorldRenderer {
           console.warn('Pond pass unavailable', error);
         }
       }
-      this._pond?.render(this.shaderTimeSec, this._frames.get('kyoto-rain') || [0,0,1,1],
-        this.ripples.getActive(this.clockSec), this.blooms.getActive(this.clockSec));
     } else if (this._pond) {
       this._pond.destroy();
       this._pond = null;
@@ -1859,6 +2009,7 @@ export class LivingWorldRenderer {
       transitionProgress: Number(this.transitionProgress.toFixed(4)),
       isTransitioning: this.transitionProgress < 0.999 && this.sceneFrom.id !== this.sceneTo.id,
       backend: this.backend,
+      stillFallback: Boolean(this._scenePrograms[this.sceneTo.index]?.still),
       photosLoaded: this._frames.size,
       hasPhoto: this._frames.has(this.sceneTo.id),
       photoCrop: Array.from(this._frames.get(this.sceneTo.id) || []),
